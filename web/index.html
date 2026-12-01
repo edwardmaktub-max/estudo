@@ -1,0 +1,1778 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+<script src="../ponte_celular.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  
+  <!-- 1. CDN DO TAILWIND CARREGADA NO TOPO (Ordem correta de parsing) -->
+  <script src="vendor/tailwind.js"></script>
+  <script>
+    // Força o modo escuro no DOM e configura o Tailwind
+    document.documentElement.classList.add('dark');
+    // Cor de destaque (layout.js): "yellow" e "amber" viram variáveis CSS (padrão em estilo.css)
+    (function () {
+      const tons = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950], paleta = (p) => Object.fromEntries(tons.map((t) => [t, `rgb(var(--${p}-${t}) / <alpha-value>)`]));
+      tailwind.config = { darkMode: 'class', theme: { extend: { colors: { yellow: paleta('ac'), amber: paleta('am') } } } };
+      try { Object.entries(JSON.parse(localStorage.getItem('layoutAparencia') || '{}')).forEach(([k, v]) => document.documentElement.style.setProperty(k, v)); } catch (e) {}
+      if (localStorage.getItem('tema') === 'claro') document.documentElement.classList.add('tema-claro');   // v2.8 (navegacao.js)
+    })();
+  </script>
+
+  <!-- 2. CDNs DE SUPORTE -->
+  <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+  <script src="vendor/chart.js"></script>
+  <script src="vendor/confetti.js"></script>
+
+  <!-- 3. ESTILOS CRÍTICOS & TODAS AS REGRAS CUSTOMIZADAS (RESTAURADAS) -->
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-200 h-screen overflow-hidden flex selection:bg-yellow-500 selection:text-slate-900">
+
+  <!-- OVERLAY DE DEBUG/ERRO (SAFE MODE) -->
+  <div id="debug-overlay" class="fixed inset-0 bg-slate-950 z-[100] flex-col p-8 overflow-auto hidden">
+      <h1 class="text-3xl font-black text-red-500 mb-2"><i class="fa-solid fa-triangle-exclamation"></i> ERRO DE SISTEMA DETECTADO</h1>
+      <p class="text-slate-300 mb-6">O aplicativo encontrou um problema e abriu esta tela de diagnóstico.</p>
+      <div class="bg-black border border-slate-700 p-6 rounded-xl text-green-400 font-mono text-sm flex-1 whitespace-pre-wrap break-words overflow-y-auto" id="debug-logs"></div>
+      <button onclick="document.getElementById('debug-overlay').classList.add('hidden')" class="mt-6 w-full max-w-sm bg-slate-800 text-white font-bold py-4 rounded-xl hover:bg-slate-700 transition mx-auto block">Fechar Tela de Erro</button>
+  </div>
+
+  <audio id="audio-coin" src="vendor/sons/2013.mp3" preload="auto"></audio>
+  <audio id="audio-levelup" src="sons/levelup.wav" preload="auto"></audio> <!-- som próprio (o 1435.mp3 do site é bloqueado) -->
+  <audio id="audio-error" src="vendor/sons/2955.mp3" preload="auto"></audio>
+  <audio id="audio-alerta" src="vendor/sons/2869.mp3" preload="auto"></audio>
+
+  <div id="toast" class="fixed bottom-6 right-6 bg-green-500 text-slate-900 px-4 py-3 rounded-lg font-bold shadow-lg transform translate-y-20 opacity-0 z-50 transition-all duration-300 pointer-events-none flex items-center gap-2">
+    <i class="fa-solid fa-check-circle"></i> <span id="toast-msg">Sincronizado</span>
+  </div>
+
+  <!-- MODAL: AVALIAÇÃO DE SESSÃO 2.0 -->
+  <div id="modal-fim-sessao" class="fixed inset-0 bg-slate-900/90 backdrop-blur-sm hidden flex items-center justify-center z-50 transition-opacity overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-700 p-8 rounded-3xl w-full max-w-2xl shadow-2xl relative my-8">
+      <h3 class="text-white font-black text-2xl mb-6 text-center"><i class="fa-solid fa-flag-checkered text-green-500 mr-2"></i> Pós-Sessão 2.0</h3>
+      
+      <div class="flex justify-between items-center mb-6 bg-slate-800 p-4 rounded-xl border border-slate-700">
+          <div class="text-center w-full border-r border-slate-700"><span class="text-[10px] text-slate-400 font-bold uppercase block">Tempo de Foco Total</span>
+          <span id="txt-modal-tempo" class="text-3xl font-black text-blue-400 font-mono drop-shadow-sm">00:00:00</span></div>
+          <div class="text-center w-full"><span class="text-[10px] text-slate-400 font-bold uppercase block">Pausas Irregulares</span>
+          <span id="txt-modal-pausas" class="text-2xl font-black text-red-400 font-mono drop-shadow-sm">0</span></div>
+      </div>
+
+      <div class="space-y-6 mb-8">
+          <div>
+            <label class="text-[11px] text-slate-300 font-bold uppercase tracking-wider block mb-2 text-center">Como foi o seu sentimento na sessão?</label>
+            <div class="flex justify-center gap-4">
+               <input type="radio" name="eval-feel" id="feel-bad" value="bad" class="sr-only eval-radio">
+               <label for="feel-bad" class="cursor-pointer text-4xl p-3 border-2 border-transparent rounded-2xl transition hover:scale-110 grayscale hover:grayscale-0"><i class="fa-solid fa-face-frown text-red-500"></i></label>
+               <input type="radio" name="eval-feel" id="feel-neutral" value="neutral" class="sr-only eval-radio" checked>
+               <label for="feel-neutral" class="cursor-pointer text-4xl p-3 border-2 border-transparent rounded-2xl transition hover:scale-110 grayscale hover:grayscale-0"><i class="fa-solid fa-face-meh text-yellow-500"></i></label>
+               <input type="radio" name="eval-feel" id="feel-good" value="good" class="sr-only eval-radio">
+               <label for="feel-good" class="cursor-pointer text-4xl p-3 border-2 border-transparent rounded-2xl transition hover:scale-110 grayscale hover:grayscale-0"><i class="fa-solid fa-face-smile text-green-500"></i></label>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-6 bg-slate-800/50 p-4 rounded-xl">
+             <div>
+                <label class="text-[10px] text-slate-400 font-bold uppercase block mb-1">Percepção de Aprendizado (1 a 5)</label>
+                <input type="range" id="eval-learn" min="1" max="5" value="3" class="w-full accent-blue-500">
+             </div>
+             <div>
+                <label class="text-[10px] text-slate-400 font-bold uppercase block mb-1">Dificuldade da Matéria (1 a 5)</label>
+                <input type="range" id="eval-diff" min="1" max="5" value="3" class="w-full accent-red-500">
+             </div>
+          </div>
+
+          <div class="bg-slate-800/50 p-4 rounded-xl">
+             <label class="text-[10px] text-slate-400 font-bold uppercase block mb-3">Você perdeu o foco ou procrastinou?</label>
+             <div class="flex flex-wrap gap-3">
+                 <label class="flex items-center gap-2 text-sm text-white cursor-pointer"><input type="radio" name="eval-fuga" value="nao" checked onclick="document.getElementById('motivo-fuga-div').classList.add('hidden')"> Foco Total</label>
+                 <label class="flex items-center gap-2 text-sm text-white cursor-pointer"><input type="radio" name="eval-fuga" value="sim" onclick="document.getElementById('motivo-fuga-div').classList.remove('hidden')"> Sim, me distraí</label>
+             </div>
+             <div id="motivo-fuga-div" class="hidden mt-3 pt-3 border-t border-slate-700">
+                 <label class="text-[10px] text-slate-400 font-bold uppercase block mb-2">Qual foi a armadilha?</label>
+                 <select id="eval-motivo-fuga" class="w-full bg-slate-900 border border-slate-700 text-sm font-bold text-white rounded-lg p-2 outline-none focus:border-red-500">
+                     <option value="Celular / Redes Sociais">📱 Celular / Redes Sociais</option>
+                     <option value="Sono / Cansaço">😴 Sono / Cansaço Extremo</option>
+                     <option value="Interrupção Externa">🚪 Pessoas / Interrupção Externa</option>
+                     <option value="Pensamentos / Ansiedade">🧠 Ansiedade / Devaneios</option>
+                     <option value="Outro">Outro</option>
+                 </select>
+             </div>
+          </div>
+      </div>
+
+      <!-- v2.27: pergunta o TOTAL feito; acertos = feitas − erros (antes só os ✗ entravam e o roteiro ficava com 0% falso) -->
+      <div class="grid grid-cols-3 gap-4 mb-2">
+          <div><label class="text-[10px] text-slate-400 font-bold uppercase block mb-1">Questões feitas (total)</label>
+          <input type="number" id="input-modal-feitas" min="0" value="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-center font-black text-white text-2xl outline-none focus:border-sky-500"></div>
+          <div><label class="text-[10px] text-slate-400 font-bold uppercase block mb-1">Acertos em Questões</label>
+          <input type="number" id="input-modal-acertos" min="0" value="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-center font-black text-green-500 text-2xl outline-none focus:border-green-500"></div>
+          <div><label class="text-[10px] text-slate-400 font-bold uppercase block mb-1">Erros em Questões</label>
+          <input type="number" id="input-modal-erros" min="0" value="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-center font-black text-red-500 text-2xl outline-none focus:border-red-500"></div>
+      </div>
+      <p id="aviso-modal-questoes" class="text-[11px] text-slate-400 mb-6">Diga quantas questões fez no total. Os acertos são calculados sozinhos (feitas − erros). Não fez questões? Deixe 0.</p>
+
+      <!-- NOVA GRID: Matéria, Aula, Diário e Tags -->
+      <div class="space-y-4 mb-4 bg-slate-800/40 p-5 rounded-2xl border border-slate-700/60">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                  <label class="text-[10px] text-slate-400 font-bold uppercase block mb-1">Matéria (Corrigir se Errou)</label>
+                  <select id="modal-fim-materia" onchange="atualizarAulasModalFim(this.value)" class="w-full bg-slate-950 border border-slate-700 text-sm font-bold text-white rounded-xl p-3 outline-none focus:border-blue-500">
+                  </select>
+              </div>
+              <div>
+                  <label class="text-[10px] text-slate-400 font-bold uppercase block mb-1">Assunto / Aula do Roteiro</label>
+                  <select id="select-modal-aula" class="w-full bg-slate-950 border border-slate-700 text-sm font-bold text-white rounded-xl p-3 outline-none focus:border-blue-500">
+                      <option value="">Apenas Salvar Horas (Sem Roteiro)</option>
+                  </select>
+              </div>
+          </div>
+
+          <!-- Diário de Leitura & Onde Parei -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-slate-700/50">
+              <div>
+                  <label class="text-[10px] text-blue-400 font-bold uppercase block mb-1"><i class="fa-solid fa-book-open mr-1"></i> Pág. Parada</label>
+                  <input type="number" id="input-modal-pag" min="0" placeholder="Ex: 56" class="w-full bg-slate-950 border border-blue-500/40 text-blue-300 font-bold text-center rounded-xl p-2.5 outline-none focus:border-blue-400">
+              </div>
+              <div class="md:col-span-2">
+                  <label class="text-[10px] text-slate-400 font-bold uppercase block mb-1">Anotação / Diário (O que falta ver?)</label>
+                  <input type="text" id="input-modal-obs-diario" placeholder="Ex: Parei no cálculo de empuxo..." class="w-full bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-xl p-2.5 outline-none focus:border-blue-500">
+              </div>
+          </div>
+
+          <!-- Detalhamento de Questões por Sub-tema -->
+          <div class="pt-3 border-t border-slate-700/50">
+              <label class="text-[10px] text-yellow-400 font-bold uppercase block mb-1"><i class="fa-solid fa-tags mr-1"></i> Sub-tema / Foco das Questões (Opcional)</label>
+              <input type="text" id="input-modal-subtema" placeholder="Ex: Gráficos MRUV / Força de Atrito..." class="w-full bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-xl p-2.5 outline-none focus:border-yellow-500">
+          </div>
+      </div>
+      
+      <div class="mb-6 flex items-center gap-2">
+          <input type="checkbox" id="check-concluir-aula" class="w-4 h-4 rounded bg-slate-950 border-slate-700 accent-blue-500">
+          <label for="check-concluir-aula" class="text-xs font-bold text-slate-300">Marcar esta aula como CONCLUÍDA</label>
+      </div>
+
+      <button onclick="gerarScoreESalvarSessao()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black py-4 rounded-xl transition shadow-lg text-lg">Validar Sessão (IA Economista)</button>
+    </div>
+  </div>
+
+  <!-- MODAL: RESULTADO DA SESSÃO -->
+  <div id="modal-score-resultado" class="fixed inset-0 bg-slate-900/95 backdrop-blur-sm hidden flex items-center justify-center z-[60] transition-opacity">
+      <div class="bg-slate-900 border border-slate-700 p-8 rounded-3xl w-full max-w-md shadow-2xl relative text-center">
+          <h3 class="text-slate-400 font-bold text-xs uppercase tracking-widest mb-1">Score da Sessão</h3>
+          <div class="text-6xl font-black text-white mb-2" id="res-score">96</div>
+          <div id="res-stars" class="text-yellow-500 text-xl mb-6">★★★★★</div>
+          
+          <div class="bg-slate-800 p-4 rounded-2xl mb-6 text-left border border-slate-700">
+             <div class="flex items-center gap-3 mb-2"><i class="fa-solid fa-robot text-blue-500 text-xl"></i> <span class="font-bold text-slate-200 text-sm">IA da Sessão:</span></div>
+             <p id="res-ia-text" class="text-xs text-slate-400 leading-relaxed">Você estudou de forma excelente.</p>
+          </div>
+          
+          <div class="grid grid-cols-2 gap-4 mb-6">
+             <div class="bg-green-900/20 border border-green-500/30 p-3 rounded-xl">
+                 <div class="text-[10px] text-green-400 font-bold uppercase mb-1">XP Adquirido</div>
+                 <div class="text-2xl font-black text-green-500" id="res-xp">+150</div>
+             </div>
+             <div class="bg-purple-900/20 border border-purple-500/30 p-3 rounded-xl">
+                 <div class="text-[10px] text-purple-400 font-bold uppercase mb-1">Capital (Moedas)</div>
+                 <div class="text-2xl font-black text-purple-500" id="res-lazer">+15m</div>
+             </div>
+          </div>
+          
+          <button onclick="finalizarProcessoSessao()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-black py-4 rounded-xl transition shadow-md">Sincronizar Banco Central</button>
+      </div>
+  </div>
+
+  <!-- MODAL: PREDIÇÃO EDITÁVEL -->
+  <!-- MODAL: IA CENTRAL DE COMANDO (POSICIONADO NA RAIZ) -->
+  <div id="modal-ia-central" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md hidden flex items-center justify-center z-[75] transition-opacity">
+      <div class="bg-slate-900 border border-blue-500/30 p-8 rounded-3xl w-full max-w-3xl shadow-[0_0_50px_rgba(59,130,246,0.15)] relative overflow-y-auto max-h-[90vh]">
+          <button onclick="document.getElementById('modal-ia-central').classList.add('hidden')" class="absolute top-6 right-6 text-slate-500 hover:text-white transition"><i class="fa-solid fa-xmark text-2xl"></i></button>
+          
+          <h3 class="text-white font-black text-3xl mb-2"><i class="fa-solid fa-network-wired text-blue-500 mr-3"></i> IA Central de Comando</h3>
+          <p class="text-slate-400 text-sm mb-8">Análise de predição e estado comportamental em tempo real.</p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+              <!-- Painel de Energia Mental -->
+              <div class="bg-slate-950 border border-slate-800 p-5 rounded-2xl">
+                  <h4 class="text-xs text-slate-500 font-bold uppercase tracking-widest mb-4"><i class="fa-solid fa-battery-half mr-2"></i> Bateria Cognitiva</h4>
+                  <div class="flex items-center gap-4">
+                      <div class="relative w-20 h-20 flex items-center justify-center">
+                          <svg class="transform -rotate-90 w-20 h-20">
+                              <circle cx="40" cy="40" r="36" stroke="currentColor" stroke-width="8" fill="transparent" class="text-slate-800" />
+                              <circle id="ia-energia-ring" cx="40" cy="40" r="36" stroke="currentColor" stroke-width="8" fill="transparent" stroke-dasharray="226" stroke-dashoffset="0" class="text-blue-500 transition-all duration-1000" />
+                          </svg>
+                          <span id="ia-energia-txt" class="absolute text-xl font-black text-white">100%</span>
+                      </div>
+                      <div>
+                          <div id="ia-estado-txt" class="text-lg font-black text-blue-400 mb-1">Foco Máximo</div>
+                          <div id="ia-estado-desc" class="text-xs text-slate-400">Condição ideal para absorção.</div>
+                      </div>
+                  </div>
+              </div>
+
+              <!-- Previsão de Risco -->
+              <div class="bg-slate-950 border border-slate-800 p-5 rounded-2xl">
+                  <h4 class="text-xs text-slate-500 font-bold uppercase tracking-widest mb-4"><i class="fa-solid fa-triangle-exclamation mr-2"></i> Risco de Interrupção</h4>
+                  <div class="flex items-end gap-3 mb-2">
+                      <span id="ia-risco-pct" class="text-4xl font-black text-green-500">Baixo</span>
+                  </div>
+                  <p id="ia-risco-motivo" class="text-xs text-slate-400">Baseado no seu histórico de uso do Pomodoro e pausas irregulares.</p>
+              </div>
+          </div>
+
+          <!-- Ação Sugerida -->
+          <div class="bg-gradient-to-r from-blue-900/40 to-indigo-900/40 border border-blue-500/30 p-6 rounded-2xl mb-6">
+              <h4 class="text-blue-400 font-bold text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-lightbulb mr-2"></i> Veredito da IA</h4>
+              <p id="ia-veredito-txt" class="text-lg text-white font-medium">Sincronizando dados cognitivos...</p>
+          </div>
+
+          <!-- v2.7: análise explicável (app/servicos/ia.py) -->
+          <div class="mb-6">
+              <h4 class="text-slate-400 font-bold text-xs uppercase tracking-widest mb-3"><i class="fa-solid fa-magnifying-glass-chart mr-2"></i> Análise da IA <span class="normal-case font-normal text-slate-500">— o que mais pesa agora, com o porquê</span></h4>
+              <div id="ia-analise" class="space-y-3"><p class="text-sm text-slate-500">Analisando seus dados...</p></div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+    <button onclick="abrirCheckinEnergia(true); document.getElementById('modal-ia-central').classList.add('hidden')" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold py-3.5 rounded-xl transition text-xs">Check-in Energia</button>
+    <button onclick="document.getElementById('modal-ia-central').classList.add('hidden'); document.getElementById('modal-adaptativo').classList.remove('hidden');" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3.5 rounded-xl transition text-xs flex items-center justify-center gap-1.5"><i class="fa-solid fa-wand-magic-sparkles"></i> IA Adaptativa (Tempo)</button>
+    <button onclick="document.getElementById('modal-ia-central').classList.add('hidden'); Diagnostico.estudarAgora();" title="Abre o próximo bloco do plano de hoje, já na ferramenta certa" class="bg-blue-600 hover:bg-blue-500 text-white font-black py-3.5 rounded-xl transition shadow-lg text-xs">Ir para Missão (próximo bloco)</button>
+</div>
+      </div>
+  </div>
+  <!-- MODAL AVISO INTELIGENTE DA LOJA -->
+  <!-- MODAL AVISO INTELIGENTE DA LOJA -->
+<div id="modal-loja-aviso" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm hidden flex items-center justify-center z-[70] transition-opacity">
+    <div class="bg-slate-900 border border-red-500/50 p-8 rounded-3xl w-full max-w-sm shadow-[0_0_50px_rgba(239,68,68,0.15)] relative text-center">
+      <button onclick="document.getElementById('modal-loja-aviso').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+      <div class="w-16 h-16 rounded-full bg-red-500/20 text-red-500 flex items-center justify-center text-3xl mx-auto mb-4"><i class="fa-solid fa-lock"></i></div>
+      <h3 class="text-white font-black text-xl mb-2">Saldo Insuficiente</h3>
+      <p class="text-sm text-slate-400 mb-6">Você precisa de mais capital para desbloquear <strong class="text-white" id="aviso-loja-nome">Item</strong>.</p>
+      
+      <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 mb-6 text-left space-y-3">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+              <span class="text-[10px] text-slate-500 font-bold uppercase">Faltam</span>
+              <div><span class="text-sm font-black text-red-400" id="aviso-loja-moedas">0</span> <span class="text-[10px] text-slate-500">moedas</span></div>
+          </div>
+          <div>
+              <span class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Esforço Estimado (Foco Profundo)</span>
+              <span class="text-lg font-black text-blue-400" id="aviso-loja-tempo">0h e 0m</span>
+          </div>
+      </div>
+      <button onclick="document.getElementById('modal-loja-aviso').classList.add('hidden'); mudarAba('aba-cronometro');" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-4 rounded-xl transition shadow-md">Ir para o Cronômetro</button>
+    </div>
+</div>
+
+  <div id="modal-adaptativo" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm hidden flex items-center justify-center z-50 transition-opacity">
+    <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 p-8 rounded-3xl w-full max-w-lg shadow-2xl relative">
+      <button onclick="document.getElementById('modal-adaptativo').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-slate-800 dark:hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+      <h3 class="text-slate-900 dark:text-white font-black text-xl mb-2"><i class="fa-solid fa-robot text-blue-500 mr-2"></i> IA Adaptativa</h3>
+      <p class="text-xs text-slate-500 mb-6">Pouco tempo hoje? O plano inteligente refaz o dia de hoje com esse tempo: flashcards e revisões vencidas primeiro, depois a matéria mais urgente, com a aula, as páginas e os itens exatos.</p>
+      <div class="mb-6"><label for="input-minutos-adp" class="text-[10px] text-slate-500 font-bold uppercase block mb-2">Minutos disponíveis hoje:</label><input type="number" id="input-minutos-adp" value="45" min="15" max="960" step="5" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl p-4 text-center font-black text-2xl outline-none focus:border-blue-500"></div>
+      <button onclick="gerarPlanoAdaptativo()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-4 rounded-xl transition shadow-[0_0_15px_rgba(37,99,235,0.3)] mb-2">Refazer o dia de hoje</button>
+      <p class="text-[11px] text-slate-500">Para voltar às horas normais: Estudar agora → Plano inteligente → Hoje → "Voltar ao normal".</p>
+    </div>
+  </div>
+
+  <div id="modal-energia" class="fixed inset-0 bg-slate-900/90 backdrop-blur-md hidden flex items-center justify-center z-50 transition-opacity">
+    <div class="bg-slate-900 border border-yellow-600/50 p-8 rounded-3xl w-full max-w-md shadow-[0_0_50px_rgba(202,138,4,0.15)] relative text-center">
+      <button onclick="document.getElementById('modal-energia').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+      <h3 class="text-white font-black text-2xl mb-1"><i class="fa-solid fa-battery-half text-yellow-500 mr-2"></i> Check-in Tático</h3>
+      <p class="text-xs text-slate-400 mb-8">O sistema vai adaptar metas e economia baseado no seu estado mental de hoje.</p>
+      <div class="space-y-6 text-left mb-8">
+        <div><label class="text-xs text-slate-300 font-bold uppercase flex justify-between"><span>Qualidade do Sono</span> <span id="val-sono" class="text-blue-400">Normal</span></label><input type="range" id="rng-sono" min="1" max="5" value="3" class="w-full mt-2 accent-blue-500" oninput="updateLabel('sono', this.value, ['Péssimo (1)','Ruim (2)','Normal (3)','Bom (4)','Perfeito (5)'])"></div>
+        <div><label class="text-xs text-slate-300 font-bold uppercase flex justify-between"><span>Fadiga Mental</span> <span id="val-fadiga" class="text-orange-400">Moderada</span></label><input type="range" id="rng-fadiga" min="1" max="5" value="3" class="w-full mt-2" oninput="updateLabel('fadiga', this.value, ['Exausto (1)','Cansado (2)','Moderada (3)','Leve (4)','Inteiro (5)'])"></div>
+        <div><label class="text-xs text-slate-300 font-bold uppercase flex justify-between"><span>Motivação</span> <span id="val-motivacao" class="text-yellow-400">Normal</span></label><input type="range" id="rng-motivacao" min="1" max="5" value="3" class="w-full mt-2" oninput="updateLabel('motivacao', this.value, ['Zero (1)','Baixa (2)','Normal (3)','Alta (4)','Foco Total (5)'])"></div>
+      </div>
+      <button onclick="iniciarBossFightComEnergia()" class="w-full bg-yellow-600 hover:bg-yellow-500 text-slate-900 font-black text-lg py-4 rounded-xl transition shadow-md">Confirmar Check-in <i class="fa-solid fa-bolt ml-2"></i></button>
+    </div>
+  </div>
+
+  <div id="modal-questoes-detalhes" class="fixed inset-0 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 transition-opacity">
+    <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 p-8 rounded-3xl w-full max-w-3xl shadow-2xl relative max-h-[85vh] flex flex-col">
+      <button onclick="document.getElementById('modal-questoes-detalhes').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+      <h3 class="text-slate-900 dark:text-white font-black text-xl mb-6"><i class="fa-solid fa-bullseye text-blue-500 mr-2"></i> Questões Resolvidas</h3>
+      <div class="overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700">
+         <table class="w-full text-left border-collapse bg-white dark:bg-slate-900/50">
+           <thead><tr class="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider font-bold"><th class="p-4">Matéria</th><th class="p-4">Aula / PDF</th><th class="p-4 text-center">Questões</th><th class="p-4 text-center">Acertos</th><th class="p-4 text-center">%</th></tr></thead>
+           <tbody id="tbody-modal-questoes" class="divide-y divide-slate-200 dark:divide-slate-800/50 text-sm"></tbody>
+         </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-media-detalhes" class="fixed inset-0 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 transition-opacity">
+    <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 p-8 rounded-3xl w-full max-w-xl shadow-2xl relative max-h-[85vh] flex flex-col">
+      <button onclick="document.getElementById('modal-media-detalhes').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+      <h3 class="text-slate-900 dark:text-white font-black text-xl mb-6"><i class="fa-solid fa-percent text-green-500 mr-2"></i> Média Global</h3>
+      <div class="overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700">
+         <table class="w-full text-left border-collapse bg-white dark:bg-slate-900/50">
+           <thead><tr class="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider font-bold"><th class="p-4">Matéria</th><th class="p-4 text-center">Total Questões</th><th class="p-4 text-center">% Média</th></tr></thead>
+           <tbody id="tbody-modal-media" class="divide-y divide-slate-200 dark:divide-slate-800/50 text-sm"></tbody>
+         </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-tempo-detalhes" class="fixed inset-0 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 transition-opacity p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 p-6 md:p-8 rounded-3xl w-full max-w-2xl shadow-2xl relative max-h-[90vh] flex flex-col">
+      <button onclick="document.getElementById('modal-tempo-detalhes').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+      
+      <!-- Cabeçalho com Filtros de Tempo (Segmented Control) -->
+      <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+          <h3 class="text-slate-900 dark:text-white font-black text-xl"><i class="fa-solid fa-clock text-yellow-500 mr-2"></i> Raio-X de Foco</h3>
+          
+          <div class="bg-slate-100 dark:bg-slate-950 p-1 rounded-lg flex border border-slate-200 dark:border-slate-800 gap-1 w-full md:w-auto">
+              <button onclick="renderCargaHorariaDetalhada(7, this)" class="btn-filtro-tempo flex-1 md:flex-none px-4 py-1.5 text-[11px] font-bold rounded-md text-slate-500 hover:text-slate-800 dark:hover:text-white transition">7 Dias</button>
+              <button onclick="renderCargaHorariaDetalhada(14, this)" class="btn-filtro-tempo flex-1 md:flex-none px-4 py-1.5 text-[11px] font-bold rounded-md text-slate-500 hover:text-slate-800 dark:hover:text-white transition">14 Dias</button>
+              <button onclick="renderCargaHorariaDetalhada(30, this)" class="btn-filtro-tempo flex-1 md:flex-none px-4 py-1.5 text-[11px] font-bold rounded-md text-slate-500 hover:text-slate-800 dark:hover:text-white transition">30 Dias</button>
+              <button onclick="renderCargaHorariaDetalhada('tudo', this)" class="btn-filtro-tempo flex-1 md:flex-none px-4 py-1.5 text-[11px] font-bold rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm border border-slate-200 dark:border-slate-700 transition">Histórico Total</button>
+          </div>
+      </div>
+
+      <div class="overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 custom-scrollbar pr-2 flex-1">
+         <table class="w-full text-left border-collapse bg-white dark:bg-slate-900/50">
+           <thead>
+             <tr class="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider font-bold">
+               <th class="p-4">Matéria Focada</th>
+               <th class="p-4 text-center">Tempo Acumulado</th>
+             </tr>
+           </thead>
+           <tbody id="tbody-modal-tempo" class="divide-y divide-slate-200 dark:divide-slate-800/50 text-sm font-mono"></tbody>
+         </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-add-roteiro" class="fixed inset-0 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 transition-opacity">
+    <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 p-8 rounded-3xl w-[26rem] shadow-2xl relative">
+      <button onclick="document.getElementById('modal-add-roteiro').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+      <h3 class="text-slate-900 dark:text-white font-black text-xl mb-6"><i class="fa-solid fa-plus-circle text-yellow-500 mr-2"></i> Nova Aula</h3>
+      <div class="space-y-4 mb-6">
+        <div><label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Matéria (Selecione ou Digite)</label><input list="lista-materias-geral" id="add-rot-materia" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-sm outline-none focus:border-yellow-500"><datalist id="lista-materias-geral"></datalist></div>
+        <div><label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Aula / PDF / Assunto</label><input type="text" id="add-rot-aula" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-sm outline-none focus:border-yellow-500"></div>
+        <div><label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Método / Tipo (Opcional)</label><input type="text" id="add-rot-metodo" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-sm outline-none focus:border-yellow-500"></div>
+        <div><label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Link do Material (Opcional)</label><input type="url" id="add-rot-link" placeholder="https://drive.google.com/..." class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-sm outline-none focus:border-yellow-500"></div>
+      </div>
+      <button onclick="salvarNovoRoteiro()" class="w-full bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black py-4 rounded-xl transition shadow-md">Salvar no Banco</button>
+    </div>
+  </div>
+
+  <div id="modal-pdf" class="fixed inset-0 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 transition-opacity">
+    <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 p-8 rounded-3xl w-[26rem] shadow-2xl relative">
+      <button onclick="document.getElementById('modal-pdf').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+      <h3 class="text-slate-900 dark:text-white font-black text-xl mb-1"><i class="fa-solid fa-book-open-reader text-yellow-500 mr-2"></i> Diário de Leitura</h3>
+      <p id="modal-pdf-aula" class="text-xs text-slate-500 font-bold uppercase tracking-wider mb-6 truncate">Aula X</p>
+      <input type="hidden" id="modal-pdf-linha">
+      <div class="grid grid-cols-2 gap-4 mb-4">
+        <div><label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Página Atual</label><input type="number" id="modal-pdf-pag" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-center font-black outline-none"></div>
+        <div><label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Total do PDF</label><input type="number" id="modal-pdf-total" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-center font-black outline-none"></div>
+      </div>
+      <div class="mb-6"><label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Observação / Onde Parei?</label><textarea id="modal-pdf-obs" rows="3" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-sm outline-none resize-none"></textarea></div>
+      <button onclick="salvarModalPDF()" class="w-full bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black py-4 rounded-xl transition shadow-md">Salvar Progresso</button>
+    </div>
+  </div>
+
+  <div id="modal-raiox" class="fixed inset-0 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 transition-opacity">
+    <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 p-8 rounded-3xl w-full max-w-2xl shadow-2xl relative max-h-[85vh] flex flex-col">
+      <button onclick="document.getElementById('modal-raiox').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+      <h3 class="text-slate-900 dark:text-white font-black text-xl mb-1"><i class="fa-solid fa-microscope text-red-500 mr-2"></i> Raio-X de Erros</h3>
+      <p id="modal-raiox-materia" class="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mb-6">MATÉRIA</p>
+      <div class="overflow-y-auto pr-2" id="modal-raiox-conteudo"></div>
+    </div>
+  </div>
+
+ <div id="modal-add-recompensa" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm hidden flex items-center justify-center z-50 transition-opacity">
+    <div class="bg-slate-900 border border-purple-500/30 p-8 rounded-3xl w-full max-w-sm shadow-2xl relative">
+      <button onclick="document.getElementById('modal-add-recompensa').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+      <h3 class="text-white font-black text-xl mb-6"><i class="fa-solid fa-gift text-purple-500 mr-2"></i> Nova Recompensa</h3>
+      
+      <div class="space-y-4 mb-6">
+        <div><label class="text-[10px] text-slate-400 font-bold uppercase block mb-1">Nome do Lazer</label><input type="text" id="add-rec-nome" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-sm outline-none text-white focus:border-purple-500"></div>
+        
+        <div>
+            <label class="text-[10px] text-slate-400 font-bold uppercase block mb-2">Ícone Visual</label>
+            <div class="grid grid-cols-6 gap-2 mb-2" id="grid-icones-loja">
+                <!-- A Grade de Ícones será gerada via JS -->
+            </div>
+            <input type="hidden" id="add-rec-icone" value="fa-star">
+        </div>
+
+        <div class="bg-slate-950/50 p-4 border border-slate-800 rounded-xl space-y-3">
+            <div class="flex justify-between items-center">
+                <label class="text-[10px] text-slate-400 font-bold uppercase">Tempo Consumo (min)</label>
+                <input type="number" id="add-rec-tempo" value="30" class="w-16 bg-slate-900 border border-slate-700 rounded text-center text-sm font-bold text-white outline-none">
+            </div>
+            <div class="flex justify-between items-center">
+                <label class="text-[10px] text-slate-400 font-bold uppercase">Impacto Dopamina</label>
+                <select id="add-rec-dopamina" class="bg-slate-900 border border-slate-700 rounded text-xs font-bold text-white outline-none p-1">
+                    <option value="1.0">Baixo (Leitura/Caminhada)</option>
+                    <option value="1.5" selected>Médio (Série/TV)</option>
+                    <option value="2.5">Alto (Videogame/Redes Sociais)</option>
+                </select>
+            </div>
+            <button type="button" onclick="calcularPrecoIALoja()" class="w-full mt-2 bg-slate-800 hover:bg-slate-700 text-[10px] text-purple-400 font-bold uppercase py-2 rounded flex items-center justify-center gap-2 transition"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Precificar (Regra 80/20)</button>
+        </div>
+
+        <div><label class="text-[10px] text-slate-400 font-bold uppercase block mb-1">Custo Final (Moedas)</label><input type="number" id="add-rec-custo" min="1" class="w-full bg-slate-950 border border-purple-500/50 rounded-lg p-3 text-lg font-black text-purple-400 outline-none text-center shadow-[0_0_15px_rgba(168,85,247,0.15)]"></div>
+      </div>
+
+      <button onclick="salvarRecompensaCustom()" class="w-full bg-purple-600 hover:bg-purple-500 text-white font-black py-4 rounded-xl transition shadow-md">Criar no Mercado</button>
+    </div>
+  </div>
+
+  <aside class="w-64 bg-white dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between hidden md:flex z-10 overflow-y-auto">
+    <div>
+      <div class="p-6 pb-2"><h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tighter">APP<span class="text-yellow-500">PETROBRAS</span></h1><p class="text-xs font-semibold text-slate-500 mt-1 uppercase tracking-widest">OS Performance</p></div>
+      <nav class="mt-8 px-4 space-y-2 pb-6">
+        <button onclick="mudarAba('aba-dashboard')" id="btn-aba-dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 bg-yellow-500 text-slate-950 font-bold rounded-xl transition shadow-md"><i class="fa-solid fa-chart-pie w-5"></i> Visão Geral</button>
+        <button onclick="mudarAba('aba-cronograma')" id="btn-aba-cronograma" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-600 dark:text-slate-400 font-bold rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 transition"><i class="fa-solid fa-calendar-week w-5"></i> Cronograma</button>
+        <button onclick="mudarAba('aba-roteiro')" id="btn-aba-roteiro" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-600 dark:text-slate-400 font-bold rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 transition"><i class="fa-solid fa-list-check w-5"></i> Banco Roteiro</button>
+        <div class="border-t border-slate-200 dark:border-slate-800 my-2 pt-2"></div>
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-4 mb-2">Game & Tools</div>
+        <button onclick="mudarAba('aba-perfil')" id="btn-aba-perfil" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-600 dark:text-slate-400 font-bold rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 transition text-left relative overflow-hidden group"><div class="absolute inset-0 bg-gradient-to-r from-yellow-500/10 to-orange-500/10 opacity-0 group-hover:opacity-100 transition-opacity"></div><i class="fa-solid fa-shield-halved w-5 text-yellow-500"></i> Meu Perfil (RPG)</button>
+        <button onclick="mudarAba('aba-economia')" id="btn-aba-economia" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-600 dark:text-slate-400 font-bold rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 transition text-left text-green-500"><i class="fa-solid fa-building-columns w-5"></i> Banco Central (IA)</button>
+        <button onclick="mudarAba('aba-mercado')" id="btn-aba-mercado" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-600 dark:text-slate-400 font-bold rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 transition text-left text-purple-500"><i class="fa-solid fa-store w-5"></i> Loja Inteligente</button>
+        <button onclick="abrirCheckinEnergia()" id="btn-aba-cronometro" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-600 dark:text-slate-400 font-bold rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 transition text-left text-red-500"><i class="fa-solid fa-skull w-5"></i> Boss Fight (Foco)</button>
+        <button onclick="mudarAba('aba-simulados')" id="btn-aba-simulados" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-600 dark:text-slate-400 font-bold rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 transition text-left"><i class="fa-solid fa-file-signature w-5"></i> Simulados</button>
+        <button onclick="mudarAba('aba-erros')" id="btn-aba-erros" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-600 dark:text-slate-400 font-bold rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 transition text-left"><i class="fa-solid fa-bug w-5"></i> Mapear Erros</button>
+      </nav>
+    </div>
+  </aside>
+
+  <!-- pb-20 dá o espaço no celular, pb-8 volta ao normal no desktop -->
+<main class="flex-1 flex flex-col h-screen overflow-y-auto bg-slate-50 dark:bg-[#0f172a] relative transition-all pb-20 md:pb-8">
+    
+    <!-- ILHA DINÂMICA INTELIGENTE (Pop-out Automático e Hover) -->
+    <div id="bar-jornal-global" onclick="mudarAba('aba-dashboard')" title="Voltar para a Visão Geral" class="fixed top-2 left-1/2 transform -translate-x-1/2 z-[100] bg-slate-950/90 backdrop-blur-xl border border-amber-500/30 px-3 py-1.5 flex items-start shadow-[0_10px_25px_-5px_rgba(0,0,0,0.5)] cursor-pointer transition-all duration-500 overflow-hidden w-60 md:w-64 max-h-8 rounded-full hover:w-80 hover:md:w-96 hover:max-h-24 hover:rounded-2xl hover:border-amber-400 group">
+        <div class="text-[9px] font-black text-amber-500 uppercase tracking-widest flex items-center gap-1.5 flex-shrink-0 border-r border-amber-500/30 pr-2 mr-2 mt-0.5">
+            <i class="fa-solid fa-satellite-dish animate-pulse"></i> IA
+        </div>
+        <div class="flex-1 min-w-0">
+            <div id="header-ticker-txt" class="text-[10px] text-amber-100 font-mono leading-tight mt-0.5 transition-all duration-500 truncate group-hover:whitespace-normal group-hover:text-clip">
+                Sistemas em Calmaria: O Diretor Narrativo monitora sua jornada.
+            </div>
+        </div>
+    </div>
+
+    <!-- HEADER FIXO COMPACTO E LIMPO -->
+    <header class="px-4 pb-2 pt-12 md:px-6 md:pt-3 md:pb-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-20 gap-3 transition-all w-full">
+      
+      <!-- ESQUERDA: Título (Some fora da Visão Geral) -->
+      <div id="header-esquerda" class="flex-shrink-0 transition-opacity">
+        <h2 id="titulo-pagina" class="text-lg md:text-xl font-black text-slate-900 dark:text-white tracking-tight leading-none">Visão Geral</h2>
+        <p class="text-[10px] font-bold mt-1 text-slate-500" id="status-sync"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Iniciando...</p>
+      </div>
+
+      <!-- DIREITA: Botões e Status Compactados (Somem fora da Visão Geral) -->
+      <div id="header-direita" class="flex items-center gap-2 flex-shrink-0 overflow-x-auto transition-opacity ml-auto" style="scrollbar-width: none;">
+         <div class="esconder-foco flex items-center bg-green-900/30 border border-green-500/50 rounded-lg px-2 py-1 shadow-sm cursor-pointer hover:bg-green-800/40 transition flex-shrink-0" onclick="mudarAba('aba-economia')">
+            <i class="fa-solid fa-coins text-green-400 mr-1.5 text-xs"></i>
+            <div>
+               <div class="text-[7px] text-green-300 font-bold uppercase leading-none">Capital</div>
+               <div class="text-xs font-black text-green-100 font-mono leading-none mt-0.5" id="top-lazer-balance">0</div>
+            </div>
+         </div>
+         <button onclick="Diagnostico.estudarAgora()" id="btn-header-estudar" title="Abre o próximo bloco do plano de hoje, já na ferramenta certa" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black uppercase px-3 py-1.5 rounded-lg transition shadow-sm flex items-center gap-1.5 flex-shrink-0"><i class="fa-solid fa-play"></i> Estudar agora</button>
+         <button onclick="abrirCheckinEnergia(true)" id="btn-header-checkin" class="esconder-foco bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-black uppercase px-3 py-1.5 rounded-lg transition shadow-sm flex items-center gap-1.5 border border-slate-700 flex-shrink-0"><i class="fa-solid fa-battery-half text-yellow-500"></i> <span id="txt-header-checkin">Check-in</span></button>
+         <button onclick="window.toggleAudio()" id="btn-toggle-audio" class="esconder-foco bg-slate-800 hover:bg-slate-700 text-yellow-500 text-[10px] font-black uppercase px-2.5 py-1.5 rounded-lg transition shadow-sm border border-slate-700 flex-shrink-0" title="Ativar/Desativar Sons">
+            <i id="icone-audio" class="fa-solid fa-volume-high"></i>
+         </button>
+         <button onclick="abrirIACentral()" id="btn-header-ia" class="esconder-foco relative bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black uppercase px-3 py-1.5 rounded-lg transition shadow-sm flex items-center gap-1.5 flex-shrink-0"><i class="fa-solid fa-bolt"></i> IA<span id="ia-badge" class="hidden absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center"></span></button>
+         
+         <div class="esconder-foco flex-shrink-0 w-32 bg-slate-100 dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700 flex items-center gap-2 shadow-sm">
+            <div class="flex flex-col items-center justify-center bg-yellow-500 text-slate-900 rounded w-7 h-7 shadow-sm"><span class="text-[6px] font-bold uppercase leading-none opacity-80">Lvl</span><span class="text-xs font-black leading-none" id="top-level">1</span></div>
+            <div class="flex-1 min-w-0 pr-1">
+               <div class="flex justify-between items-end mb-0.5"><span class="text-[8px] font-bold text-slate-600 dark:text-slate-300 truncate mr-1" id="top-rank-name">Trainee</span><span class="text-[8px] font-bold text-slate-500"><span id="top-xp-atual">0</span>/<span id="top-xp-prox">1k</span></span></div>
+               <div class="w-full bg-slate-200 dark:bg-slate-900 h-1.5 rounded-full overflow-hidden shadow-inner"><div id="top-xp-barra" class="bg-gradient-to-r from-orange-400 to-yellow-500 h-full transition-all duration-1000" style="width: 0%"></div></div>
+            </div>
+         </div>
+         
+         <button onclick="toggleTheme()" class="esconder-foco w-7 h-7 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-600 transition flex-shrink-0 text-[10px]"><i id="theme-icon" class="fa-solid fa-moon"></i></button>
+      </div>
+    </header>
+
+    <div class="p-6 md:p-8 w-full max-w-7xl mx-auto space-y-8">
+      
+      <!-- ABA 1: DASHBOARD -->
+      <section id="aba-dashboard" class="aba-conteudo block space-y-8">
+      
+      <!-- ===================================================================== -->
+      <!-- 📰 JORNAL OPERANTE (GAZETA DA REFINARIA) & REPUTAÇÃO DE FACÇÕES -->
+      <!-- ===================================================================== -->
+      <div data-card="jornal" class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 fade-in-up">
+    
+        <!-- CARD DO JORNAL OPERANTE (CLICÁVEL) -->
+        <div onclick="abrirMundoVivo()" class="cursor-pointer hover:scale-[1.02] transition-transform lg:col-span-2 bg-gradient-to-br from-slate-900 via-slate-950 to-black border border-amber-500/30 p-6 rounded-3xl shadow-[0_0_30px_rgba(245,158,11,0.1)] relative overflow-hidden flex flex-col justify-between">
+            <div class="absolute -right-8 -bottom-8 opacity-10 pointer-events-none">
+                <i class="fa-solid fa-newspaper text-9xl text-amber-500"></i>
+            </div>
+            
+            <div class="flex justify-between items-center mb-4 border-b border-amber-500/20 pb-3 relative z-10">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 text-xl font-black">
+                        <i class="fa-solid fa-newspaper"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-amber-400 font-black text-sm uppercase tracking-widest">Jornal Operante</h3>
+                        <p class="text-[10px] text-slate-400 uppercase font-bold" id="jornal-data-edicao">Edição do Dia • Refinaria Central</p>
+                    </div>
+                </div>
+                <span class="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-3 py-1 rounded-full font-black uppercase tracking-wider">
+                    <i class="fa-solid fa-satellite mr-1"></i> Transmissão IA
+                </span>
+            </div>
+
+            <div class="mb-4 relative z-10 flex-1">
+                <h2 id="jornal-manchete" class="text-xl font-black text-white leading-tight mb-2">
+                    "Sistemas em Calmaria: O Diretor Narrativo monitora sua jornada."
+                </h2>
+                <p id="jornal-corpo" class="text-xs text-slate-300 leading-relaxed font-medium">
+                    Nenhuma anomalia crítica registrada no reator. A Refinaria aguarda os próximos relatórios de treinamento para atualizar os boletins das facções.
+                </p>
+            </div>
+
+            <div class="bg-slate-950/80 border border-slate-800 p-3 rounded-xl flex items-center gap-3 relative z-10 mt-auto">
+                <span class="text-[10px] font-black text-amber-500 uppercase tracking-widest flex items-center gap-1 flex-shrink-0">
+                    <i class="fa-solid fa-rss text-amber-400"></i> ÚLTIMO EVENTO:
+                </span>
+                <div id="jornal-ticker" class="text-[11px] text-slate-400 font-mono truncate">
+                    Aguardando novas ações táticas no cronômetro...
+                </div>
+            </div>
+        </div>
+
+        <!-- HUD DE REPUTAÇÃO DAS FACÇÕES (CLICÁVEL) -->
+        <div onclick="abrirMundoVivo()" class="cursor-pointer hover:scale-[1.02] transition-transform bg-slate-900 border border-slate-800 p-6 rounded-3xl shadow-sm flex flex-col justify-between relative overflow-hidden">
+            <div class="relative z-10">
+                <h3 class="text-slate-400 font-bold text-xs uppercase tracking-widest mb-4 flex items-center justify-between">
+                    <span><i class="fa-solid fa-shield-cat text-amber-400 mr-2"></i> Reputação com Facções</span>
+                    <span id="faccoes-total-pct" class="text-amber-400 font-mono">0%</span>
+                </h3>
+
+                <div class="space-y-3" id="hud-faccoes-container"></div>
+            </div>
+            <p class="text-[10px] text-slate-500 italic mt-4 border-t border-slate-800 pt-2 relative z-10">
+                *Clique neste painel para abrir o Terminal Geopolítico.
+            </p>
+        </div>
+
+      </div>
+      <!-- === FIM DO BLOCO DO JORNAL === -->
+
+      <!-- INÍCIO DAS INSERÇÕES FASE 1: CENTRO DE COMANDO & BARRA GLOBAL (NÃO CLICÁVEL) -->
+      <div data-card="missao-ia" id="painel-comando-ia" class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            
+            <!-- Missão de Hoje (Card Principal) -->
+            <div onclick="abrirTopicoDash(0)" title="Abrir este assunto" class="cursor-pointer lg:col-span-2 bg-gradient-to-br from-indigo-900 via-slate-900 to-black border border-indigo-500/50 p-6 rounded-3xl shadow-[0_0_30px_rgba(79,70,229,0.15)] relative overflow-hidden group">
+                <div class="absolute -right-10 -top-10 opacity-10 pointer-events-none transition-transform group-hover:scale-110"><i class="fa-solid fa-crosshairs text-9xl text-indigo-400"></i></div>
+                <div class="flex justify-between items-start mb-4 relative z-10">
+                    <div>
+                        <h3 class="text-indigo-400 font-black text-sm uppercase tracking-widest flex items-center gap-2"><i class="fa-solid fa-satellite-dish animate-pulse"></i> Missão Prioritária da IA</h3>
+                        <h2 id="missao-hoje-materia" class="text-3xl font-black text-white mt-1">Analisando Roteiro...</h2>
+                        <p id="missao-hoje-aula" class="text-slate-400 font-medium text-sm mt-1 truncate max-w-sm">Processando sua próxima meta tática...</p>
+                    </div>
+                    <span id="missao-hoje-tipo" class="bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-[10px] font-black uppercase px-3 py-1 rounded-full">AGUARDE</span>
+                </div>
+                
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 relative z-10">
+                    <div class="bg-slate-950/50 border border-slate-700/50 p-3 rounded-2xl">
+                        <div class="text-[10px] text-slate-500 font-bold uppercase mb-1">Tempo Est.</div>
+                        <div id="missao-hoje-tempo" class="text-lg font-black text-blue-400">-- min</div>
+                    </div>
+                    <div class="bg-slate-950/50 border border-slate-700/50 p-3 rounded-2xl">
+                        <div class="text-[10px] text-slate-500 font-bold uppercase mb-1">Recompensa</div>
+                        <div id="missao-hoje-xp" class="text-lg font-black text-green-400">+-- XP</div>
+                    </div>
+                    <div class="bg-slate-950/50 border border-slate-700/50 p-3 rounded-2xl md:col-span-2">
+                        <div class="text-[10px] text-slate-500 font-bold uppercase mb-1 flex items-center gap-1"><i class="fa-solid fa-brain text-purple-400"></i> Justificativa Tática</div>
+                        <div id="missao-hoje-justificativa" class="text-xs text-slate-300 font-medium leading-snug truncate">Calculando risco e incidência...</div>
+                    </div>
+                </div>
+                <button onclick="event.stopPropagation(); mudarAba('aba-cronometro')" class="mt-6 w-full bg-indigo-600 hover:bg-indigo-500 text-white font-black py-4 rounded-xl transition shadow-lg flex items-center justify-center gap-2 relative z-10"><i class="fa-solid fa-bolt"></i> Iniciar Missão (Boss Fight)</button>
+            </div>
+
+            <!-- Barra Global do Edital Petrobras -->
+            <div onclick="abrirModalEditalDetalhado()" class="bg-gradient-to-b from-slate-800 to-slate-900 border border-slate-700 p-6 rounded-3xl shadow-lg flex flex-col justify-between cursor-pointer hover:border-blue-500/50 transition-all hover:scale-[1.02] group relative">
+                <div class="absolute top-5 right-5 text-slate-600 group-hover:text-blue-400 transition text-lg"><i class="fa-solid fa-expand"></i></div>
+                <div>
+                    <h3 class="text-slate-400 font-bold text-xs uppercase tracking-widest mb-4"><i class="fa-solid fa-map-location-dot text-yellow-500 mr-2"></i> Edital Petrobras</h3>
+                    <div class="flex items-end justify-between mb-2">
+                        <span id="global-edital-pct" class="text-5xl font-black text-white">0%</span>
+                        <span id="global-edital-fracao" class="text-xs font-bold text-slate-500 mb-1">0 / 0 aulas</span>
+                    </div>
+                    <div class="w-full bg-slate-950 h-3 rounded-full overflow-hidden shadow-inner mb-6 border border-slate-800 relative">
+                        <div id="global-edital-barra" class="bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 h-full transition-all duration-1000 shadow-[0_0_10px_rgba(99,102,241,0.5)]" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center border-b border-slate-700/50 pb-2">
+                        <span class="text-[10px] uppercase font-bold text-slate-500">Ritmo Atual</span>
+                        <span id="global-edital-vel" class="text-sm font-black text-blue-400">0.0 a/d</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] uppercase font-bold text-slate-500">Projeção de Término</span>
+                        <span id="global-edital-projecao" class="text-sm font-black text-yellow-400">--/--/----</span>
+                    </div>
+                </div>
+            </div>
+            
+      </div>
+        <!-- FIM DAS INSERÇÕES FASE 1 -->
+        <!-- INÍCIO DAS INSERÇÕES FASE 2: DASHBOARD FINANCEIRO E IA CENTRAL -->
+        
+        <!-- 3. Dashboard Financeiro Compacto (Fica logo abaixo da Barra do Edital) -->
+        <div data-card="financeiro" onclick="mudarAba('aba-economia')" title="Abrir o Banco Central" class=" cursor-pointer hover:brightness-110 transition bg-slate-800/40 border border-slate-700/50 rounded-3xl p-6 shadow-sm mb-8">
+            <h3 class="text-slate-400 font-bold text-xs uppercase tracking-widest mb-4"><i class="fa-solid fa-coins text-green-500 mr-2"></i> Resumo Financeiro (IA Economista)</h3>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                <div class="bg-slate-900/50 border border-slate-700/50 p-4 rounded-2xl">
+                    <div class="text-[10px] uppercase font-bold text-slate-500 mb-1">Saldo Atual</div>
+                    <div id="fin-saldo" class="text-xl font-black text-white font-mono">0</div>
+                </div>
+                <div class="bg-slate-900/50 border border-slate-700/50 p-4 rounded-2xl">
+                    <div class="text-[10px] uppercase font-bold text-slate-500 mb-1">Ganho Hoje</div>
+                    <div id="fin-ganho" class="text-xl font-black text-blue-400 font-mono">+0</div>
+                </div>
+                <div class="bg-slate-900/50 border border-slate-700/50 p-4 rounded-2xl">
+                    <div class="text-[10px] uppercase font-bold text-slate-500 mb-1">Gasto Hoje</div>
+                    <div id="fin-gasto" class="text-xl font-black text-red-400 font-mono">-0</div>
+                </div>
+                <div class="bg-slate-900/50 border border-slate-700/50 p-4 rounded-2xl">
+                    <div class="text-[10px] uppercase font-bold text-slate-500 mb-1" title="Tudo que você já ganhou estudando">Total ganho</div>
+                    <div id="fin-patrimonio" class="text-xl font-black text-green-400 font-mono">0</div>
+                </div>
+                <div class="bg-slate-900/50 border border-slate-700/50 p-4 rounded-2xl">
+                    <div class="text-[10px] uppercase font-bold text-slate-500 mb-1">Evolução</div>
+                    <div id="fin-evolucao" class="text-xl font-black text-yellow-400 font-mono">0%</div>
+                </div>
+                <div class="bg-slate-900/50 border border-slate-700/50 p-4 rounded-2xl">
+                    <div class="text-[10px] uppercase font-bold text-slate-500 mb-1">Eficiência</div>
+                    <div id="fin-eficiencia" class="text-xl font-black text-purple-400 font-mono">A+</div>
+                </div>
+            </div>
+        </div>
+
+        
+        <!-- INÍCIO DAS INSERÇÕES FASE 3: TIMELINE & MOTIVACIONAL -->
+        <!-- 🎯 BLOCO: JORNADA DO DIA & RELATÓRIO DE DESEMPENHO (ORGANIZADOS E SEPARADOS) -->
+        <div data-card="jornada" class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 items-start">
+            
+            <!-- 5. Timeline do Dia (Coluna Esquerda - 1 Coluna) -->
+            <div onclick="document.getElementById('modal-tempo-detalhes').classList.remove('hidden')" title="Ver a carga horária por matéria" class=" cursor-pointer hover:brightness-110 transition bg-slate-800/40 border border-slate-700/50 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
+                <h3 class="text-slate-400 font-bold text-xs uppercase tracking-widest mb-6">
+                    <i class="fa-solid fa-timeline text-blue-500 mr-2"></i> Jornada de Hoje
+                </h3>
+                <div class="relative border-l border-slate-700 ml-3 space-y-6" id="timeline-hoje-container">
+                    <!-- Preenchido via JS -->
+                </div>
+            </div>
+
+            <!-- 6. Dashboard Motivacional e Estatísticas (Coluna Direita - 2 Colunas) -->
+            <div class="lg:col-span-2 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 border border-slate-800 rounded-3xl p-6 shadow-xl relative overflow-hidden flex flex-col justify-between gap-5">
+                <div class="absolute -right-10 -bottom-10 opacity-5 pointer-events-none">
+                    <i class="fa-solid fa-trophy text-9xl text-yellow-500"></i>
+                </div>
+
+                <!-- Cabeçalho -->
+                <div class="flex justify-between items-center relative z-10 border-b border-slate-800 pb-3">
+                    <h3 class="text-slate-400 font-bold text-xs uppercase tracking-widest flex items-center gap-2">
+                        <i class="fa-solid fa-fire-flame-curved text-orange-500"></i> Relatório de Desempenho
+                    </h3>
+                    <span class="text-[10px] font-mono font-bold text-slate-500 uppercase bg-slate-950 px-2.5 py-1 rounded-full border border-slate-800">OS Performance</span>
+                </div>
+                
+                <!-- 📊 KPIs COMPACTOS (4 Colunas na mesma linha) -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 relative z-10">
+                    <div onclick="document.getElementById('modal-tempo-detalhes').classList.remove('hidden')" title="Ver a carga horária" class=" cursor-pointer hover:brightness-110 transition bg-slate-950/80 border border-slate-800/80 p-3.5 rounded-2xl text-center flex flex-col justify-center items-center shadow-inner">
+                        <div class="text-[9px] uppercase font-bold text-slate-500 tracking-wider mb-1">Horas Totais</div>
+                        <div id="mot-horas-total" class="text-xl font-black text-white font-mono">0h</div>
+                    </div>
+
+                    <div onclick="abrirHistoricoOfensiva()" class="bg-slate-950/80 border border-slate-800/80 p-3.5 rounded-2xl text-center flex flex-col justify-center items-center cursor-pointer hover:border-orange-500/50 transition group shadow-inner">
+                        <div class="text-[9px] uppercase font-bold text-slate-500 tracking-wider mb-1 group-hover:text-orange-400 transition">Ofensiva</div>
+                        <div id="mot-streak-max" class="text-xl font-black text-orange-400 font-mono">0d</div>
+                    </div>
+
+                    <div onclick="abrirTreinoMateria(document.getElementById('mot-melhor-mat').dataset.materia)" title="Treinar esta matéria" class=" cursor-pointer hover:brightness-110 transition bg-slate-950/80 border border-slate-800/80 p-3.5 rounded-2xl text-center flex flex-col justify-center items-center shadow-inner">
+                        <div class="text-[9px] uppercase font-bold text-slate-500 tracking-wider mb-1">Domínio Máximo</div>
+                        <div id="mot-melhor-mat" class="text-xs font-black text-emerald-400 truncate uppercase mt-0.5">--</div>
+                    </div>
+
+                    <div onclick="abrirTreinoMateria(document.getElementById('mot-pior-mat').dataset.materia)" title="Treinar esta matéria" class=" cursor-pointer hover:brightness-110 transition bg-slate-950/80 border border-slate-800/80 p-3.5 rounded-2xl text-center flex flex-col justify-center items-center shadow-inner">
+                        <div class="text-[9px] uppercase font-bold text-slate-500 tracking-wider mb-1">Alvo Crítico</div>
+                        <div id="mot-pior-mat" class="text-xs font-black text-red-400 truncate uppercase mt-0.5">--</div>
+                    </div>
+                </div>
+
+                <!-- 🧠 FILA DE REVISÃO ESPAÇADA (Widget Horizontal Dedicado) -->
+                <div class="bg-slate-950/90 border border-slate-800/90 rounded-2xl p-4 relative z-10 shadow-lg">
+                    <div class="flex justify-between items-center mb-3 border-b border-slate-900 pb-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-6 h-6 rounded-lg bg-orange-500/10 border border-orange-500/30 flex items-center justify-center text-orange-400 text-xs">
+                                <i class="fa-solid fa-rotate-left"></i>
+                            </div>
+                            <h4 class="text-xs font-black text-white uppercase tracking-wider">Fila de Revisão Espaçada</h4>
+                        </div>
+                        <span id="badge-qtd-revisoes" onclick="mudarAba('aba-prioridades')" title="Abrir Prioridades e revisões" class="cursor-pointer text-[9px] font-mono font-bold px-2.5 py-1 rounded-full bg-orange-500/10 text-orange-400 border border-orange-500/20">0 Pendentes</span>
+                    </div>
+
+                    <div id="lista-revisoes-pendentes" class="space-y-2 max-h-36 overflow-y-auto pr-1 custom-scrollbar">
+                        <!-- Injetado via JS -->
+                    </div>
+                </div>
+
+                <!-- 🤖 MENTORIA ANALÍTICA -->
+                <div onclick="abrirIACentral()" title="Abrir a análise da IA" class=" cursor-pointer hover:brightness-110 transition bg-slate-950/90 border border-slate-800/90 p-3.5 rounded-2xl relative z-10 flex gap-3.5 items-center shadow-inner">
+                    <div class="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center text-xl flex-shrink-0 border border-blue-500/20">
+                        <i class="fa-solid fa-robot"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <h4 class="text-[9px] font-bold uppercase text-slate-500 tracking-wider mb-0.5">Mentoria Analítica</h4>
+                        <p id="mot-mensagem-ia" class="text-xs text-slate-300 font-medium leading-relaxed truncate">
+                            Sincronizando log de performance...
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- FIM DAS INSERÇÕES FASE 3 -->
+
+        <!-- ===================================================================== -->
+        <!-- 👁️ VIGIA, MISSÕES DIÁRIAS E SUGESTÃO TÁTICA -->
+        <!-- ===================================================================== -->
+        <div data-card="vigia" onclick="abrirIACentral()" title="Abrir a análise da IA" class=" cursor-pointer hover:brightness-110 transition bg-gradient-to-r from-blue-900 to-indigo-900 border border-blue-500/30 p-6 rounded-3xl flex gap-6 items-center relative overflow-hidden shadow-lg mb-8">
+            <div class="absolute -right-10 -bottom-10 opacity-20 pointer-events-none"><i class="fa-solid fa-eye text-9xl text-blue-300"></i></div>
+            <div class="w-16 h-16 rounded-full bg-blue-500/20 text-blue-300 flex items-center justify-center text-3xl flex-shrink-0 border-2 border-blue-400/30"><i class="fa-solid fa-robot"></i></div>
+            <div class="relative z-10 w-full">
+                <div class="flex justify-between items-center mb-2">
+                    <h4 class="text-blue-200 font-black text-sm uppercase tracking-widest">Sistema Vigia 2.0</h4>
+                    <span id="vigia-disciplina" class="text-xs font-black bg-blue-500/20 text-blue-300 px-3 py-1 rounded border border-blue-500/30">Disciplina: 100%</span>
+                </div>
+                <p class="text-sm text-white font-medium leading-relaxed" id="texto-insights">Analisando seu comportamento... Complete sessões para gerar dados.</p>
+            </div>
+        </div>
+
+        <div data-card="missoes" class="bg-gradient-to-r from-slate-800 to-slate-900 border border-slate-700 p-6 rounded-3xl shadow-lg relative overflow-hidden mb-8">
+            <div class="absolute -right-10 -top-10 opacity-20 pointer-events-none"><i class="fa-solid fa-scroll text-9xl text-yellow-500"></i></div>
+            <div class="flex justify-between items-center mb-6 relative z-10">
+                <h3 class="text-white font-black text-xl"><i class="fa-solid fa-star text-yellow-500 mr-2"></i> Missões Diárias</h3>
+                <span class="text-xs font-bold bg-slate-700 text-slate-300 px-3 py-1 rounded-full uppercase tracking-widest">Reseta à 00h</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 relative z-10" id="quest-container"></div>
+        </div>
+
+        <div data-card="sugestao" class="bg-gradient-to-br from-yellow-500/10 to-orange-500/10 border border-yellow-500/30 p-6 rounded-3xl shadow-sm relative overflow-hidden mb-8">
+            <h3 class="text-slate-900 dark:text-white font-black text-lg mb-4"><i class="fa-solid fa-brain text-yellow-500 mr-2"></i> Sugestão Tática (Priorização)</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="container-priorizacao"></div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- ⏱️ META DIÁRIA & CHECK-IN VS FOCO -->
+        <!-- ===================================================================== -->
+        <div data-card="meta" class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <div class="lg:col-span-2 bg-gradient-to-br from-white to-slate-50 dark:from-slate-800 dark:to-slate-900 border border-slate-200 dark:border-slate-700 p-6 rounded-3xl shadow-sm relative overflow-hidden">
+                <div class="flex justify-between items-end mb-4 relative z-10">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <h3 id="label-meta-diaria" class="text-slate-500 dark:text-slate-400 font-bold text-xs uppercase tracking-wider">Meta de Foco Diário:</h3>
+                            <input type="number" id="input-meta-diaria" value="4" min="0.25" max="16" step="0.25" title="Meta deste dia da semana no plano: muda todas as próximas. Só para hoje? Use &quot;Pouco tempo hoje?&quot;." onchange="alterarMetaDiaria(this.value)" class="w-16 bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-0.5 text-center font-bold text-xs outline-none focus:border-yellow-500">
+                            <span class="text-xs font-bold text-slate-500">h/dia</span>
+                        </div>
+                        <p onclick="PlanoInteligente.abrirHoje()" title="Ver o plano de hoje" class="cursor-pointer hover:underline text-slate-900 dark:text-white font-black text-xl" id="dash-meta-txt">0h 0m hoje</p>
+                    </div>
+                    <span onclick="PlanoInteligente.abrirHoje()" title="Ver o plano de hoje" class="cursor-pointer text-3xl font-black text-yellow-500" id="dash-meta-pct">0%</span>
+                </div>
+                <div class="w-full bg-slate-200 dark:bg-slate-950 h-5 rounded-full overflow-hidden relative z-10 shadow-inner">
+                    <div id="dash-meta-barra" class="bg-gradient-to-r from-yellow-400 to-yellow-500 h-full transition-all duration-1000 shadow-md" style="width: 0%"></div>
+                </div>
+                <div id="dash-sequencia" class="relative z-10 mt-3 text-xs text-slate-500 dark:text-slate-400"></div>
+                <div id="dash-placar-semana" class="relative z-10 mt-3 text-xs text-slate-500 dark:text-slate-400"></div>
+                <button id="dash-revisao-semana" onclick="PlanoInteligente.abrirRevisao()" class="hidden relative z-10 mt-3 w-full text-left px-3 py-2 rounded-xl bg-yellow-500/15 border border-yellow-500/40 text-yellow-200 text-xs font-bold hover:bg-yellow-500/25">📋 Sua revisão da semana está pronta (5 min): planejado × feito e uma sugestão para a próxima semana →</button>
+            </div>
+
+            <div onclick="abrirCheckinEnergia(true)" title="Fazer o check-in de energia" class=" cursor-pointer hover:brightness-110 transition bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700 p-6 rounded-3xl shadow-md text-white flex flex-col justify-between relative overflow-hidden">
+                <div class="flex items-center justify-between mb-4 relative z-10">
+                    <div class="flex items-center gap-2"><i class="fa-solid fa-battery-half text-yellow-500 text-xl"></i><h3 class="font-bold text-xs uppercase tracking-wider text-slate-300">Check-in vs Foco</h3></div>
+                    <span class="text-[9px] font-black bg-blue-500/20 text-blue-400 px-2 py-1 rounded">ÚLTIMOS 7 DIAS</span>
+                </div>
+                <div class="w-full relative h-32 z-10">
+                    <canvas id="chartCheckinTempo"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- 📈 ESTATÍSTICAS GERAIS EM 4 COLUNAS -->
+        <!-- ===================================================================== -->
+        <div data-card="estatisticas" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div onclick="mudarAba('aba-roteiro')" title="Abrir o Banco Roteiro" class="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-6 rounded-3xl shadow-sm cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition transform hover:-translate-y-1">
+                <h3 class="text-slate-500 font-bold text-xs uppercase mb-2"><i class="fa-solid fa-check-double mr-1"></i> Edital Concluído</h3>
+                <p class="text-3xl font-black text-slate-900 dark:text-white" id="dash-aulas">0 / 0</p>
+            </div>
+            <div onclick="document.getElementById('modal-questoes-detalhes').classList.remove('hidden')" class="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-6 rounded-3xl shadow-sm cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition transform hover:-translate-y-1">
+                <h3 class="text-slate-500 font-bold text-xs uppercase mb-2 flex justify-between"><span><i class="fa-solid fa-bullseye mr-1"></i> Questões Feitas</span></h3>
+                <p class="text-3xl font-black text-blue-500 dark:text-blue-400" id="dash-questoes">0</p>
+            </div>
+            <div onclick="document.getElementById('modal-media-detalhes').classList.remove('hidden')" class="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-6 rounded-3xl shadow-sm cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition transform hover:-translate-y-1">
+                <h3 class="text-slate-500 font-bold text-xs uppercase mb-2 flex justify-between"><span><i class="fa-solid fa-percent mr-1"></i> Média Global</span></h3>
+                <p class="text-3xl font-black text-green-500 dark:text-green-400" id="dash-acertos">0%</p>
+            </div>
+            <div onclick="document.getElementById('modal-tempo-detalhes').classList.remove('hidden')" class="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-6 rounded-3xl shadow-sm cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition transform hover:-translate-y-1">
+                <h3 class="text-slate-500 font-bold text-xs uppercase mb-2 flex justify-between"><span><i class="fa-solid fa-clock mr-1"></i> Carga Horária</span></h3>
+                <p class="text-3xl font-black text-yellow-500" id="dash-tempo">0h 0m</p>
+            </div>
+        </div>
+        <!-- NOVA GRID: ANALYTICS ANTI-PROCRASTINAÇÃO -->
+<div data-card="foco-liquido" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8 mt-8 fade-in-up">
+    <!-- Foco Líquido % -->
+    <div onclick="abrirIACentral()" title="Abrir a análise da IA" class=" cursor-pointer hover:brightness-110 transition bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 p-6 rounded-3xl shadow-sm flex flex-col justify-center relative overflow-hidden group">
+        <div class="absolute -right-5 -bottom-5 opacity-5 pointer-events-none group-hover:scale-110 transition"><i class="fa-solid fa-stopwatch text-8xl text-emerald-500"></i></div>
+        <h3 class="text-slate-400 font-bold text-[10px] uppercase tracking-widest mb-1 relative z-10"><i class="fa-solid fa-bolt text-emerald-500 mr-2"></i> Índice de Foco Líquido</h3>
+        <p class="text-[9px] text-slate-500 mb-4 relative z-10">Tempo total de cadeira vs. Tempo real focado</p>
+        <div class="flex items-end gap-3 mb-2 relative z-10">
+            <span id="dash-eficiencia-foco" class="text-5xl font-black text-emerald-400 font-mono">0%</span>
+            <span class="text-xs font-bold text-slate-400 mb-1">Eficiência</span>
+        </div>
+        <div class="w-full bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-800 relative z-10">
+            <div id="dash-eficiencia-barra" class="bg-emerald-500 h-full transition-all duration-1000" style="width: 0%"></div>
+        </div>
+        <div class="flex justify-between mt-3 text-[10px] font-bold text-slate-500 relative z-10">
+            <span>Pausas no Boss Fight</span>
+            <span id="dash-pausas-toleradas" class="text-blue-400">0m total</span>
+        </div>
+    </div>
+    
+    <!-- Vazamento de Tempo (Rosca de Distrações) -->
+    <div onclick="abrirIACentral()" title="Abrir a análise da IA" class=" cursor-pointer hover:brightness-110 transition bg-slate-900/50 border border-slate-800 p-5 rounded-3xl shadow-sm relative z-10">
+        <h4 class="text-[10px] font-black uppercase text-slate-500 mb-4 text-center tracking-widest">Causas Raízes de Dispersão</h4>
+        <div class="relative h-[180px] w-full"><canvas id="chartVazamentoTempo"></canvas></div>
+    </div>
+</div>
+
+        <!-- ===================================================================== -->
+        <!-- 🗺️ HEATMAP DE ESTUDOS & MATRIZ DE DOMÍNIO -->
+        <!-- ===================================================================== -->
+        <div data-card="heatmap" class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <div onclick="document.getElementById('modal-tempo-detalhes').classList.remove('hidden')" title="Ver a carga horária" class=" cursor-pointer hover:brightness-110 transition bg-white dark:bg-slate-800/30 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-sm">
+                <h3 class="text-slate-900 dark:text-white font-bold text-sm uppercase mb-4"><i class="fa-solid fa-fire mr-2 text-yellow-500"></i> Heatmap de Estudos (Últimos 45 Dias)</h3>
+                <div id="heatmap-container" class="flex flex-wrap gap-1.5 md:gap-2"></div>
+            </div>
+            <div class="bg-white dark:bg-slate-800/30 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-sm flex flex-col">
+                <h3 class="text-slate-900 dark:text-white font-black text-sm uppercase tracking-wider mb-4"><i class="fa-solid fa-layer-group text-blue-500 mr-2"></i> Matriz de Domínio <span class="text-[10px] normal-case font-semibold text-slate-500">(acerto em todas as fontes · clique para treinar)</span></h3>
+                <div id="dominio-materias" class="space-y-4 max-h-48 overflow-y-auto pr-2"></div>
+            </div>
+        </div>
+
+        <div data-card="disciplinas" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div class="lg:col-span-2 space-y-8"><div class="bg-white dark:bg-slate-800/30 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-sm"><h3 onclick="mudarAba('aba-roteiro')" title="Abrir o Banco Roteiro" class="cursor-pointer hover:underline text-slate-900 dark:text-white font-bold text-lg mb-6"><i class="fa-solid fa-bars-progress mr-2 text-yellow-500"></i> Avanço por Disciplina</h3><div id="progresso-materias" class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6"></div></div></div>
+          
+          <div class="space-y-8">
+              <div class="bg-white dark:bg-slate-800/30 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-sm flex flex-col items-center relative">
+                  <div class="absolute top-4 right-4 z-20">
+                      <button onclick="document.getElementById('radar-config-panel').classList.toggle('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-white transition" title="Configurar Radar"><i class="fa-solid fa-gear"></i></button>
+                  </div>
+                  <h3 class="text-slate-900 dark:text-white font-bold text-sm uppercase mb-1 w-full"><i class="fa-solid fa-triangle-exclamation mr-2 text-red-500"></i> Radar de Risco</h3>
+                  <div id="risco-textual-container" class="w-full mb-4"></div>
+                  
+                  <div id="radar-config-panel" class="hidden w-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4 rounded-xl mb-4 relative z-20">
+                      <div class="flex justify-between items-center mb-3">
+                          <span class="text-[10px] font-bold uppercase text-slate-500">Modo de Cálculo</span>
+                          <select id="radar-mode-select" onchange="radarConfig.mode = this.value; toggleRadarSliders(); gerarRadar();" class="text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded p-1 text-slate-800 dark:text-slate-200 outline-none">
+                              <option value="ia">Automático (IA)</option>
+                              <option value="manual">Manual</option>
+                          </select>
+                      </div>
+                      <div id="radar-sliders" class="space-y-3 hidden">
+                          <div><label class="text-[9px] font-bold uppercase text-slate-500 flex justify-between">Português <span id="val-rad-port">50%</span></label><input type="range" id="rad-port" min="0" max="100" value="50" class="w-full accent-blue-500 h-1 mt-1" oninput="radarConfig.port = this.value; document.getElementById('val-rad-port').innerText=this.value+'%'; gerarRadar();"></div>
+                          <div><label class="text-[9px] font-bold uppercase text-slate-500 flex justify-between">Matemática <span id="val-rad-mat">50%</span></label><input type="range" id="rad-mat" min="0" max="100" value="50" class="w-full accent-yellow-500 h-1 mt-1" oninput="radarConfig.mat = this.value; document.getElementById('val-rad-mat').innerText=this.value+'%'; gerarRadar();"></div>
+                          <div><label class="text-[9px] font-bold uppercase text-slate-500 flex justify-between">Específicos <span id="val-rad-esp">50%</span></label><input type="range" id="rad-esp" min="0" max="100" value="50" class="w-full accent-red-500 h-1 mt-1" oninput="radarConfig.esp = this.value; document.getElementById('val-rad-esp').innerText=this.value+'%'; gerarRadar();"></div>
+                      </div>
+                  </div>
+
+                  <div class="w-full relative min-h-[220px] cursor-pointer"><canvas id="chartRadar"></canvas></div>
+                  <div id="radar-explicacao" class="w-full mt-4 bg-slate-900 p-3 rounded-xl border border-slate-700 hidden">
+                      <h4 class="text-[10px] font-black uppercase text-red-400 mb-1">Como a IA calcula este risco?</h4>
+                      <p class="text-xs text-slate-400 font-mono leading-relaxed" id="radar-explicacao-txt">Faltam dados para análise.</p>
+                  </div>
+              </div>
+              
+              <div onclick="mudarAba('aba-motivacao')" title="Ver a nota prevista em detalhe (Motivação)" class="bg-gradient-to-br from-emerald-600 to-emerald-800 border border-emerald-500 p-6 rounded-3xl shadow-md text-white relative overflow-hidden cursor-pointer hover:shadow-lg transition hover:scale-[1.02]">
+                  <div class="absolute right-0 bottom-0 opacity-10 pointer-events-none"><i class="fa-solid fa-chart-line text-9xl"></i></div>
+                  <h3 class="font-bold text-sm uppercase tracking-wider text-emerald-200 mb-2"><i class="fa-solid fa-crystal-ball mr-2"></i> Predição Petrobras</h3>
+                  <div class="flex items-end justify-between">
+                      <div class="flex items-end gap-2"><div class="text-5xl font-black text-yellow-300" id="pred-nota-txt">--</div><div id="pred-maxima" class="text-xs text-emerald-200 font-bold mb-2">pts/100</div></div>
+                      <div class="text-right"><div class="text-[10px] text-emerald-200 uppercase font-bold tracking-widest mb-1">Se a prova fosse hoje</div><div class="text-xl font-black" id="pred-evolucao">--</div></div>
+                  </div>
+              </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA ECONOMIA INTELIGENTE -->
+      <section id="aba-economia" class="aba-conteudo hidden space-y-8">
+         <div class="bg-green-900/20 border border-green-500/30 p-8 rounded-3xl flex justify-between items-center flex-wrap gap-4 relative overflow-hidden">
+             <div class="relative z-10">
+                <h2 class="text-3xl font-black text-white mb-2"><i class="fa-solid fa-chart-line text-green-400 mr-2"></i> Banco Central (IA)</h2>
+                <p class="text-sm text-green-300">Inteligência Artificial gerenciando seu ecossistema de recompensas.</p>
+             </div>
+             <div class="bg-slate-900 border border-slate-700 p-4 rounded-2xl text-center min-w-[200px] relative z-10">
+                <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">Patrimônio Histórico</div>
+                <div class="text-4xl font-black text-green-500 font-mono" id="eco-patrimonio">0</div>
+             </div>
+         </div>
+
+         <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+             <div class="bg-slate-800/50 border border-slate-700 p-6 rounded-3xl shadow-sm">
+                 <h3 class="text-slate-400 font-bold text-xs uppercase mb-2 flex items-center"><i class="fa-solid fa-wallet mr-2 text-slate-300"></i> Saldo Atual</h3>
+                 <p class="text-3xl font-black text-white font-mono" id="eco-saldo">0</p>
+             </div>
+             <div class="bg-slate-800/50 border border-slate-700 p-6 rounded-3xl shadow-sm">
+                 <h3 class="text-slate-400 font-bold text-xs uppercase mb-2 flex items-center"><i class="fa-solid fa-calendar-day mr-2 text-blue-400"></i> Ganho Hoje</h3>
+                 <p class="text-3xl font-black text-blue-400 font-mono" id="eco-ganhos-hoje">0</p>
+             </div>
+             <div class="bg-slate-800/50 border border-slate-700 p-6 rounded-3xl shadow-sm">
+                 <h3 class="text-slate-400 font-bold text-xs uppercase mb-2 flex items-center"><i class="fa-solid fa-calendar-week mr-2 text-purple-400"></i> Ganho Semanal</h3>
+                 <p class="text-3xl font-black text-purple-400 font-mono" id="eco-ganhos-semana">0</p>
+             </div>
+             <div class="bg-slate-800/50 border border-slate-700 p-6 rounded-3xl shadow-sm">
+                 <h3 class="text-slate-400 font-bold text-xs uppercase mb-2 flex items-center"><i class="fa-solid fa-scale-balanced mr-2 text-yellow-500"></i> Macro / Inflação</h3>
+                 <p class="text-3xl font-black text-yellow-500 font-mono" id="eco-inflacao">x1.0</p>
+                 <p class="text-[10px] text-slate-500 font-bold mt-1" id="eco-inflacao-txt">Estável</p>
+             </div>
+         </div>
+
+         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+             <div class="lg:col-span-2 bg-slate-800/30 border border-slate-700 rounded-3xl p-6 shadow-sm">
+                 <h3 class="text-white font-bold text-sm uppercase mb-4"><i class="fa-solid fa-money-bill-trend-up mr-2 text-green-500"></i> Fluxo de Caixa Diário</h3>
+                 <div class="w-full relative min-h-[300px]"><canvas id="chartEcoFluxo"></canvas></div>
+             </div>
+             <div class="bg-slate-800/30 border border-slate-700 rounded-3xl p-6 shadow-sm flex flex-col items-center">
+                 <h3 class="text-white font-bold text-sm uppercase mb-4 w-full text-left"><i class="fa-solid fa-chart-pie text-blue-500 mr-2"></i> Fontes de Renda</h3>
+                 <div class="w-full relative min-h-[250px]"><canvas id="chartEcoFontes"></canvas></div>
+             </div>
+         </div>
+
+         <div class="bg-slate-800/30 border border-slate-700 rounded-3xl p-6 shadow-sm">
+             <h3 class="text-white font-black text-lg mb-4"><i class="fa-solid fa-receipt text-slate-400 mr-2"></i> Ledger (Livro-Razão)</h3>
+             <div class="overflow-x-auto rounded-xl border border-slate-700">
+                 <table class="w-full text-left border-collapse bg-slate-900/50">
+                     <thead><tr class="bg-slate-950 text-slate-400 text-xs uppercase tracking-wider font-bold"><th class="p-4">Data</th><th class="p-4">Tipo</th><th class="p-4">Descrição</th><th class="p-4 text-right">Valor</th><th class="p-4 text-right">Saldo</th></tr></thead>
+                     <tbody id="tbody-eco-ledger" class="divide-y divide-slate-800/50 text-sm"></tbody>
+                 </table>
+             </div>
+         </div>
+      </section>
+
+      <!-- ABA CRONOGRAMA -->
+      <section id="aba-cronograma" class="aba-conteudo hidden"><div id="sugestao-cronograma"></div><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" id="grid-cronograma"></div></section>
+
+      <!-- ABA ROTEIRO -->
+      <section id="aba-roteiro" class="aba-conteudo hidden space-y-6">
+        <div class="flex flex-col md:flex-row justify-between items-center bg-white dark:bg-slate-800/50 p-4 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm gap-4">
+          <div class="flex items-center gap-4 w-full md:w-auto flex-1"><button onclick="document.getElementById('modal-add-roteiro').classList.remove('hidden')" class="bg-yellow-500 hover:bg-yellow-400 text-slate-900 font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center shadow-md"><i class="fa-solid fa-plus mr-2"></i> Aula</button>
+<button onclick="abrirAnalyticsLeitura()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center shadow-md"><i class="fa-solid fa-chart-bar mr-2"></i> Diário de Leitura</button><div class="h-6 border-l border-slate-300 dark:border-slate-600 hidden md:block"></div><div class="flex items-center w-full md:w-64 relative"><i class="fa-solid fa-filter text-slate-400 absolute left-3"></i><select id="filtro-materia-roteiro" onchange="renderRotViews()" class="pl-9 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-sm font-bold text-slate-900 dark:text-white rounded-xl p-2.5 w-full focus:border-yellow-500 outline-none transition"><option value="TODAS">Todas</option></select></div></div>
+          <div class="bg-slate-100 dark:bg-slate-900 p-1 rounded-lg flex border border-slate-200 dark:border-slate-700"><button onclick="toggleViewRoteiro('tabela')" id="btn-view-tabela" class="px-4 py-1.5 text-xs font-bold rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition">Tabela</button><button onclick="toggleViewRoteiro('arvore')" id="btn-view-arvore" class="px-4 py-1.5 text-xs font-bold rounded-md text-slate-500 hover:text-slate-800 dark:hover:text-white transition">Árvore</button></div>
+        </div>
+        
+        <div id="view-tabela" class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl bg-white dark:bg-slate-900 block">
+            <table class="w-full text-left border-collapse">
+                <thead><tr class="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 text-[11px] uppercase tracking-wider font-bold"><th class="p-4 w-14 text-center">Sts</th><th class="p-4 w-32">Matéria</th><th class="p-4">Aula / Assunto</th><th class="p-4 w-36 text-center">Incidência</th><th class="p-4 w-40 text-center">Leitura</th><th class="p-4 w-24 text-center">Questões</th><th class="p-4 w-24 text-center">Acertos</th><th class="p-4 w-20 text-center">% Acerto</th><th class="p-4 w-24 text-center">Domínio</th></tr></thead>
+                <tbody id="tabela-roteiro-body" class="divide-y divide-slate-200 dark:divide-slate-800/50"></tbody>
+            </table>
+        </div>
+        <div id="view-arvore" class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 hidden"><h3 class="text-slate-900 dark:text-white font-black text-lg mb-6"><i class="fa-solid fa-sitemap text-yellow-500 mr-2"></i> Mapa do Edital</h3><div id="arvore-conteudo" class="text-sm font-medium text-slate-700 dark:text-slate-300"></div></div>
+      </section>
+
+      <!-- ABA PERFIL -->
+      <!-- ABA PERFIL -->
+      <section id="aba-perfil" class="aba-conteudo hidden space-y-6">
+        <div class="bg-gradient-to-b from-black to-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-2xl relative">
+            <div class="absolute inset-0 opacity-20" style="background-image: radial-gradient(#fbbf24 1px, transparent 1px); background-size: 20px 20px;"></div>
+            <div class="px-8 py-10 relative z-10 flex flex-col md:flex-row items-center gap-8 border-b border-slate-800">
+                <div class="relative group">
+                    <div class="w-32 h-32 bg-slate-950 border-4 border-yellow-500 rounded-full flex items-center justify-center shadow-[0_0_30px_rgba(234,179,8,0.3)] transition-transform group-hover:scale-105">
+                        <i class="fa-solid fa-user-astronaut text-5xl text-yellow-500"></i>
+                    </div>
+                    <div class="absolute -bottom-3 left-1/2 transform -translate-x-1/2 bg-yellow-500 text-black text-xs font-black px-4 py-1 rounded-full shadow-lg">LVL <span id="perfil-level">1</span></div>
+                </div>
+                <div class="text-center md:text-left flex-1">
+                    <h2 class="text-4xl font-black text-white uppercase tracking-tighter" id="perfil-rank">Trainee</h2>
+                    <p class="text-slate-400 text-sm font-bold mt-1 tracking-widest"><i class="fa-solid fa-crosshairs text-red-500 mr-2"></i> CLASSE: ENGENHEIRO TÁTICO</p>
+                    
+                    <div class="mt-4 bg-slate-950 p-4 rounded-xl border border-slate-800 inline-flex gap-6">
+                        <div><span class="text-[10px] uppercase text-slate-500 font-bold block">XP Total</span><span class="text-xl font-black text-white font-mono" id="perfil-xp">0</span></div>
+                        <div><span class="text-[10px] uppercase text-slate-500 font-bold block">DPS de Estudo</span><span class="text-xl font-black text-red-400 font-mono" id="perfil-dps">0.0</span></div>
+                        <div><span class="text-[10px] uppercase text-slate-500 font-bold block">Dias Invictos</span><span class="text-xl font-black text-orange-400 font-mono" id="perfil-streak">0</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+            <div class="bg-slate-900 border border-slate-800 p-6 rounded-3xl">
+                <h3 class="text-white font-black text-lg mb-4"><i class="fa-solid fa-trophy text-yellow-500 mr-2"></i> Hall of Fame (Platina)</h3>
+                <p class="text-xs text-slate-500 mb-4">Conquistas agora concedem multiplicadores passivos de capital.</p>
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-3" id="badges-container"></div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 p-6 rounded-3xl">
+                <h3 class="text-white font-black text-lg mb-4"><i class="fa-solid fa-skull-crossbones text-red-500 mr-2"></i> Estatísticas de Combate</h3>
+                <div class="space-y-4" id="stats-combate-container">
+                    <!-- Renderizado via JS -->
+                </div>
+            </div>
+        </div>
+      </section>
+
+      <!-- ABA MERCADO (LOJA INTELIGENTE) -->
+<section id="aba-mercado" class="aba-conteudo hidden space-y-8">
+   <div class="bg-purple-900/20 border border-purple-500/30 p-8 rounded-3xl flex justify-between items-center flex-wrap gap-4 relative overflow-hidden">
+      <div class="relative z-10">
+         <h2 class="text-3xl font-black text-white mb-2"><i class="fa-solid fa-store text-purple-400 mr-2"></i> Loja Inteligente</h2>
+         <p class="text-sm text-purple-300">Preços regulados pela IA Economista com base na sua demanda.</p>
+         
+         <!-- PAINEL VISUAL DE DÍVIDA ATIVA -->
+         <div id="painel-divida-ativa" class="bg-slate-950 p-4 rounded-2xl border border-slate-800 mt-4 hidden">
+             <div class="flex justify-between items-center mb-2">
+                 <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Dívida Ativa no Banco Central:</span>
+                 <span class="text-lg font-black text-red-500" id="display-divida-ativa">0 Moedas</span>
+             </div>
+             <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden shadow-inner mb-1">
+                 <div id="barra-divida-ativa" class="bg-red-500 h-full transition-all duration-1000" style="width: 0%"></div>
+             </div>
+             <p class="text-[9px] text-slate-500 italic text-right mt-1">
+                 *<span class="aj-retencao">50%</span> dos ganhos das sessões serão retidos até a quitação.
+             </p>
+         </div>
+
+         <!-- BOTÕES LADO A LADO -->
+         <div class="flex flex-wrap gap-3 mt-4">
+             <button onclick="document.getElementById('modal-add-recompensa').classList.remove('hidden')" class="bg-purple-600 hover:bg-purple-500 text-white font-bold px-4 py-2 rounded-xl text-xs transition flex items-center shadow-md">
+                 <i class="fa-solid fa-plus mr-2"></i> Criar Recompensa
+             </button>
+             
+             <!-- BOTÃO DA CALCULADORA DA IA -->
+             <button onclick="abrirSimuladorHorasLoja()" class="bg-slate-800 hover:bg-slate-700 text-purple-300 font-bold px-4 py-2 rounded-xl text-xs transition flex items-center gap-2 border border-purple-500/30 shadow-md">
+                 <i class="fa-solid fa-calculator text-purple-400"></i> Simular Tempo de Estudo
+             </button>
+
+             <!-- BOTÃO DE CRÉDITO TÁTICO PERSONALIZADO -->
+             <button onclick="abrirModalEmprestimo()" class="bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 font-bold px-4 py-2 rounded-xl text-xs transition flex items-center gap-2 border border-amber-500/30 shadow-md">
+                 <i class="fa-solid fa-hand-holding-dollar text-amber-400"></i> Solicitar Crédito Tático
+             </button>
+         </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-700 p-4 rounded-2xl text-center min-w-[200px] relative z-10">
+         <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">Saldo Disponível</div>
+         <div class="text-4xl font-black text-purple-500 font-mono" id="mercado-lazer-balance">0</div>
+      </div>
+   </div>
+
+   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6" id="loja-inteligente-container"></div>
+
+   <!-- MODAL CALCULADORA DA IA ECONOMISTA -->
+   <div id="modal-simulador-horas" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[80] flex items-center justify-center hidden">
+       <div class="bg-slate-900 border border-purple-500/30 p-6 rounded-3xl max-w-md w-full mx-4 shadow-2xl relative">
+           <button onclick="fecharModalSimulador()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition">
+               <i class="fa-solid fa-xmark text-xl"></i>
+           </button>
+
+           <div class="flex items-center gap-3 mb-6">
+               <div class="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 text-2xl">
+                   <i class="fa-solid fa-calculator"></i>
+               </div>
+               <div>
+                   <h3 class="text-xl font-bold text-white">Simulador de Foco</h3>
+                   <p class="text-xs text-purple-300">IA Economista • Previsão de Esforço</p>
+               </div>
+           </div>
+
+           <div class="space-y-4">
+               <div>
+                   <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Quanto capital deseja acumular?</label>
+                   <div class="relative">
+                       <input type="number" id="simulador-moedas-input" oninput="atualizarSimulacaoModal()" placeholder="Ex: 100" class="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-4 py-3 text-white text-lg font-mono focus:outline-none transition pl-10" />
+                       <span class="absolute left-3 top-3.5 text-amber-400 font-bold">🪙</span>
+                   </div>
+               </div>
+
+               <div class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-4 text-center space-y-2">
+                   <span class="text-[10px] uppercase tracking-widest text-slate-400 font-bold block">Tempo de Estudo Focado Estimado</span>
+                   <div id="simulador-resultado-tempo" class="text-3xl font-black text-purple-400 font-mono">0h 0m</div>
+                   <div id="simulador-detalhe-fator" class="text-[11px] text-slate-400 flex items-center justify-center gap-1">
+                       <i class="fa-solid fa-chart-line text-emerald-400"></i> Fator de Inflação Ativo: <span id="simulador-fator-val" class="font-bold text-slate-200">x1.00</span>
+                   </div>
+               </div>
+           </div>
+
+           <div class="mt-6 flex justify-end">
+               <button onclick="fecharModalSimulador()" class="w-full bg-purple-600 hover:bg-purple-500 text-white font-bold py-3.5 rounded-xl transition shadow-lg text-sm">
+                   Entendido, Voltar às Fights
+               </button>
+           </div>
+       </div>
+   </div>
+
+   <!-- MODAL CRÉDITO TÁTICO PERSONALIZADO -->
+   <div id="modal-emprestimo-tatico" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[85] flex items-center justify-center hidden">
+       <div class="bg-slate-900 border border-amber-500/30 p-6 rounded-3xl max-w-md w-full mx-4 shadow-2xl relative">
+           <button onclick="fecharModalEmprestimo()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition">
+               <i class="fa-solid fa-xmark text-xl"></i>
+           </button>
+
+           <div class="flex items-center gap-3 mb-6">
+               <div class="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 text-2xl">
+                   <i class="fa-solid fa-hand-holding-dollar"></i>
+               </div>
+               <div>
+                   <h3 class="text-xl font-bold text-white">Crédito Tático de Emergência</h3>
+                   <p class="text-xs text-amber-300">Banco Central • Antecipação de Saldo</p>
+               </div>
+           </div>
+
+           <div class="space-y-4">
+            <!-- PAINEL VISUAL DE DÍVIDA ATIVA -->
+               <div id="card-divida-modal" class="bg-red-950/40 border border-red-500/40 p-4 rounded-2xl mb-4 hidden">
+                   <div class="flex justify-between items-center mb-1">
+                       <span class="text-[10px] font-bold text-red-300 uppercase tracking-wider">Dívida Pendente Atual:</span>
+                       <span class="text-base font-black text-red-400 font-mono" id="txt-divida-modal">0 moedas</span>
+                   </div>
+                   <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden shadow-inner">
+                       <div id="barra-divida-modal" class="bg-red-500 h-full transition-all duration-1000" style="width: 0%"></div>
+                   </div>
+                   <p class="text-[9px] text-slate-400 italic text-right mt-1">*<span class="aj-retencao">50%</span> do ganho de cada sessão abaterá esse valor.</p>
+               </div>
+               <div>
+                   <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Quanto deseja receber de crédito?</label>
+                   <div class="relative">
+                       <input type="number" id="input-valor-emprestimo" oninput="atualizarResumoEmprestimo()" placeholder="Ex: 50" min="10" max="500" value="50" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-4 py-3 text-white text-lg font-mono focus:outline-none transition pl-10" />
+                       <span class="absolute left-3 top-3.5 text-amber-400 font-bold">🪙</span>
+                   </div>
+               </div>
+
+               <div class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-4 space-y-2">
+                   <div class="flex justify-between items-center text-xs text-slate-400">
+                       <span>Taxa Administrativa (Juros IA):</span>
+                       <span class="text-amber-400 font-bold aj-juros">20%</span>
+                   </div>
+                   <div class="flex justify-between items-center text-sm font-bold text-white border-t border-slate-700/50 pt-2">
+                       <span>Total da Dívida a Quitar:</span>
+                       <span id="txt-divida-total" class="text-amber-400 font-mono text-lg">60 moedas</span>
+                   </div>
+                   <p class="text-[10px] text-slate-400 italic mt-1 leading-relaxed">
+                       * <span class="aj-retencao">50%</span> de todas as moedas ganhas nas suas próximas sessões serão retidas automaticamente até quitar esta dívida.
+                   </p>
+               </div>
+           </div>
+
+           <div class="mt-6">
+               <button onclick="confirmarEmprestimoTatico()" class="w-full bg-amber-600 hover:bg-amber-500 text-slate-950 font-black py-3.5 rounded-xl transition shadow-lg text-sm uppercase">
+                   Confirmar e Creditar no Saldo
+               </button>
+           </div>
+       </div>
+   </div>
+</section>
+
+      <!-- ABA BOSS FIGHT -->
+      <section id="aba-cronometro" class="aba-conteudo hidden transition-all">
+        <!-- v2.40: Boss Fight em duas colunas. Esquerda = a sessão; direita = "Fechar o dia" (boss_painel.js).
+             Os ids antigos continuam todos aqui: cronometro.js e os outros módulos dependem deles. -->
+        <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
+
+        <div class="rounded-3xl border border-slate-800 bg-slate-900/70 p-5 lg:p-8 flex flex-col items-center relative">
+
+          <!-- 1) O que vou estudar -->
+          <div class="w-full grid grid-cols-1 md:grid-cols-[1fr_1.6fr] gap-3 items-end">
+              <label class="block"><span class="text-[10px] text-slate-500 font-bold uppercase">Matéria</span>
+                  <select id="crono-materia" class="w-full bg-slate-950 border border-slate-700 text-white font-bold rounded-xl p-3 outline-none focus:border-red-500"></select></label>
+              <label class="block"><span class="text-[10px] text-slate-500 font-bold uppercase">Aula / material</span>
+                  <select id="crono-aula-select" onchange="renderBriefingBossFight()" class="w-full bg-slate-950 border border-slate-700 text-white font-bold rounded-xl p-3 outline-none focus:border-red-500">
+                      <option value="">Selecione a matéria...</option>
+                  </select></label>
+              <div id="btn-drive-crono-container" class="md:col-span-2 flex flex-wrap gap-2 empty:hidden [&>*]:!w-auto [&>*]:!flex-none [&>*]:!mt-0"></div>
+          </div>
+
+          <!-- resumo da última sessão desta aula (aparece sozinho quando há aula escolhida) -->
+          <div id="briefing-pre-combate" class="hidden w-full mt-3 rounded-xl bg-slate-950/60 border border-slate-800 px-4 py-2 text-xs text-slate-400 flex flex-wrap gap-x-5 gap-y-1 items-center">
+              <span class="font-black uppercase text-[10px] text-slate-500">Última vez <span id="briefing-data-anterior" class="font-normal">--</span></span>
+              <span>Páginas <b id="briefing-pags" class="text-white">0 / 0</b></span>
+              <span>Acertos <b id="briefing-acertos" class="text-emerald-400">0%</b></span>
+              <span>Status <b id="briefing-status" class="text-white uppercase text-[10px]">Pendente</b></span>
+              <span id="briefing-obs-box" class="w-full italic text-slate-400"><i class="fa-solid fa-thumbtack mr-1"></i><span id="briefing-obs-txt">Nenhuma anotação anterior.</span></span>
+          </div>
+
+          <!-- 2) Opções da sessão: pomodoro, modo difícil e meta da sessão -->
+          <div class="w-full mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-bold text-slate-400">
+              <label class="flex items-center cursor-pointer gap-2" title="Ciclos de foco e pausa">
+                  <span class="relative">
+                      <input type="checkbox" id="toggle-pomodoro" class="sr-only" onchange="alternarModoPomodoro()">
+                      <span id="pomo-bg" class="block bg-slate-700 w-10 h-6 rounded-full transition-colors"></span>
+                      <span id="pomo-dot" class="absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform"></span>
+                  </span> Pomodoro</label>
+              <label class="flex items-center cursor-pointer gap-2" title="Modo difícil: o Boss tem mais vida">
+                  <input type="checkbox" id="toggle-hardcore" class="sr-only" onchange="toggleHardcore()">
+                  <i id="icone-hardcore" class="fa-solid fa-skull text-slate-600 text-lg transition-colors"></i> Difícil</label>
+              <span id="bf-meta-sessao-escolha"></span>
+          </div>
+          <div id="configs-pomodoro" class="hidden w-full mt-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800 flex flex-wrap justify-center gap-4 items-center text-sm font-bold text-slate-300">
+              <div>Foco <input type="number" id="pomo-foco" value="50" oninput="aplicarRegra8020()" class="w-16 bg-slate-900 rounded-lg p-2 text-center outline-none text-white border border-slate-700 focus:border-red-500 ml-1"> min</div>
+              <div>Pausa <input type="number" id="pomo-pausa" value="10" class="w-16 bg-slate-900 rounded-lg p-2 text-center outline-none text-white border border-slate-700 focus:border-emerald-500 ml-1"> min</div>
+              <label class="flex items-center cursor-pointer gap-2 text-[10px] uppercase font-black text-slate-400 hover:text-purple-400 transition" title="80% foco, 20% descanso">
+                  <input type="checkbox" id="toggle-8020" class="sr-only" onchange="toggleVisor8020()">
+                  <i id="icone-8020" class="fa-solid fa-scale-balanced text-lg transition-colors"></i> Auto 80/20</label>
+          </div>
+
+          <!-- 3) O combate -->
+          <div id="boss-container-ui" class="w-full max-w-2xl text-center mt-8 transition-transform">
+               <div class="flex justify-between items-center mb-2 gap-3">
+                  <div class="text-left flex items-center gap-2 min-w-0">
+                     <i class="fa-solid fa-dragon text-red-500"></i>
+                     <span class="text-red-400 font-black text-xs uppercase tracking-widest truncate" id="boss-name">Edital Monstro (Nv. 1)</span>
+                     <span class="text-slate-500 text-[11px] font-mono shrink-0">dano <span id="dano-multi" class="text-slate-300">1.0</span>/s</span>
+                  </div>
+                  <div class="text-yellow-500 font-black text-sm shrink-0" id="crono-combo">x1.0 Combo</div>
+               </div>
+               <div class="w-full bg-slate-950 h-3 rounded-full overflow-hidden border border-slate-800 relative">
+                  <div id="boss-hp-barra" class="hp-high h-full transition-all duration-500 ease-out" style="width: 100%"></div>
+               </div>
+               <div class="text-[10px] text-slate-500 font-bold mt-1 text-right">HP <span id="boss-hp-txt">1800 / 1800</span></div>
+
+               <div id="pomo-timer-status" class="text-xs font-mono font-bold text-yellow-400 uppercase tracking-widest mt-4 h-5"></div>
+               <div id="crono-status" class="text-sm font-bold uppercase tracking-widest text-slate-500 mb-1 h-5">AGUARDANDO COMBATE</div>
+               <div id="crono-display" class="text-7xl md:text-8xl 2xl:text-9xl font-black text-white tabular-nums tracking-tighter font-mono transition-opacity duration-300">00:00:00</div>
+
+               <!-- meta da sessão (boss_painel.js) -->
+               <div id="bf-meta-sessao" class="hidden max-w-sm mx-auto mt-3"></div>
+
+               <div class="flex justify-center gap-2 mt-3">
+                   <button onclick="toggleEsconderTimer()" id="btn-hide-timer" class="text-slate-500 hover:text-white px-3 py-1 rounded-lg text-xs font-bold transition"><i class="fa-solid fa-eye-slash mr-1.5"></i> Esconder Tempo</button>
+                   <button onclick="window.toggleAudio()" class="text-slate-500 hover:text-white px-3 py-1 rounded-lg text-xs font-bold transition"><i id="icone-audio-crono" class="fa-solid fa-volume-high mr-1.5"></i> Mudo / Som</button>
+               </div>
+
+               <div class="flex justify-center gap-4 mt-6">
+                   <button onclick="registrarRespostaInGame('erro')" class="bg-slate-950 border border-slate-800 hover:border-red-500 rounded-2xl w-32 p-3 transition text-center group" id="btn-erro-sessao">
+                       <div class="text-[10px] text-slate-500 font-bold uppercase mb-1"><kbd class="bg-slate-800 px-1 rounded mr-1">←</kbd> Erro</div>
+                       <div id="display-erros-sessao" class="text-3xl font-black text-red-500 transition-transform group-active:scale-110">0</div>
+                   </button>
+                   <button onclick="registrarRespostaInGame('acerto')" class="bg-slate-950 border border-slate-800 hover:border-green-500 rounded-2xl w-32 p-3 transition text-center group" id="btn-acerto-sessao">
+                       <div class="text-[10px] text-slate-500 font-bold uppercase mb-1">Acerto <kbd class="bg-slate-800 px-1 rounded ml-1">→</kbd></div>
+                       <div id="display-acertos-sessao" class="text-3xl font-black text-green-500 transition-transform group-active:scale-110">0</div>
+                   </button>
+               </div>
+
+               <!-- barra antiga da meta diária: o anel do painel "Fechar o dia" mostra o mesmo número -->
+               <div class="hidden"><div id="rt-meta-barra"></div><span id="rt-meta-txt"></span></div>
+          </div>
+
+          <!-- OVERLAY DE IGNIÇÃO TÁTICA (5 Segundos) -->
+          <div id="overlay-ignicao" class="fixed inset-0 bg-slate-950/95 z-[150] hidden flex-col items-center justify-center">
+              <div class="text-[10px] text-blue-400 font-bold uppercase tracking-widest mb-4 animate-pulse">Iniciando Protocolo de Foco</div>
+              <div id="ignicao-contador" class="text-9xl font-black text-white font-mono drop-shadow-[0_0_30px_rgba(59,130,246,0.8)]">5</div>
+              <div class="text-xs text-slate-500 mt-8">Prepare sua mesa, respire fundo. Não há mais negociação.</div>
+          </div>
+
+          <!-- 4) Controles -->
+          <div class="flex flex-col gap-3 w-full max-w-md mt-8">
+              <button id="btn-toggle-crono" onclick="acionarIgniçãoTatica()" class="w-full bg-red-600 hover:bg-red-500 text-white font-black text-xl py-5 rounded-2xl transition shadow-[0_0_20px_rgba(220,38,38,0.5)] tracking-wide">
+                  <i class="fa-solid fa-play mr-2"></i> INICIAR ATAQUE
+              </button>
+              <div id="painel-pausas-crono" class="grid grid-cols-2 gap-3 hidden w-full">
+                  <button id="btn-pomo-switch" onclick="switchPomoState()" class="hidden col-span-2 bg-blue-600 hover:bg-blue-500 text-white font-black text-sm py-4 rounded-xl transition flex items-center justify-center gap-2">
+                      <i class="fa-solid fa-mug-hot"></i> Iniciar Pausa Pomodoro
+                  </button>
+                  <button onclick="acionarPausaLegitima()" id="btn-pausa-legitima" class="col-span-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm py-3 rounded-xl transition flex items-center justify-center gap-2">
+                      <i class="fa-solid fa-pause text-blue-400"></i> Pausa rápida (banheiro / água)
+                  </button>
+                  <button onclick="acionarFugaFoco()" class="bg-slate-900 hover:bg-orange-600/20 border border-slate-700 hover:border-orange-500 text-slate-400 hover:text-orange-400 font-bold text-xs py-3 rounded-xl transition">
+                      <i class="fa-solid fa-mobile-screen mr-1"></i> Perdi o Foco
+                  </button>
+                  <button onclick="abrirModalAvaliacao()" class="bg-slate-900 hover:bg-emerald-600/20 border border-slate-700 hover:border-emerald-500 text-slate-400 hover:text-emerald-400 font-bold text-xs py-3 rounded-xl transition">
+                      <i class="fa-solid fa-flag-checkered mr-1"></i> Finalizar Sessão
+                  </button>
+              </div>
+              <button onclick="BossPainel.zen()" id="btn-foco-full" class="w-full bg-slate-950 border border-slate-800 hover:bg-slate-800 text-slate-400 text-xs font-bold py-3 rounded-xl transition">
+                  <i class="fa-solid fa-expand mr-2"></i> Tela cheia minimalista
+              </button>
+          </div>
+
+          <!-- 5) Bloco de notas da sessão (vai para a observação da aula ao finalizar) -->
+          <details id="bf-notas-box" class="w-full max-w-2xl mt-6 rounded-xl border border-slate-800 bg-slate-950/50">
+              <summary class="cursor-pointer px-4 py-3 text-xs font-bold text-slate-400 select-none">📝 Notas da sessão <span id="bf-notas-qtd" class="text-slate-600 font-normal"></span></summary>
+              <textarea id="bf-notas" rows="4" placeholder="Dúvidas, fórmulas, o que revisar... Ao finalizar, isto entra na observação da aula."
+                  class="w-full bg-transparent border-t border-slate-800 px-4 py-3 text-sm text-white outline-none resize-y"></textarea>
+          </details>
+        </div>
+
+        <!-- coluna da direita: progresso para fechar o dia (boss_painel.js) -->
+        <aside id="bf-dia" class="rounded-3xl border border-slate-800 bg-slate-900/70 p-5 xl:sticky xl:top-4"></aside>
+        </div>
+
+        <!-- tela cheia minimalista (boss_painel.js) -->
+        <div id="bf-zen" class="hidden fixed inset-0 z-[140] bg-black text-white select-none"></div>
+      </section>
+
+      <!-- ABA SIMULADOS -->
+      <section id="aba-simulados" class="aba-conteudo hidden space-y-6">
+         <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-sm"><h3 class="text-slate-900 dark:text-white font-black text-lg mb-4"><i class="fa-solid fa-plus-circle text-yellow-500 mr-2"></i> Registrar Simulado</h3><div class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end"><div><label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Simulado</label><input type="text" id="sim-nome" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg p-2.5 text-sm outline-none"></div><div><label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Data</label><input type="date" id="sim-data" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg p-2.5 text-sm outline-none"></div><div><label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Tempo</label><input type="text" id="sim-tempo" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg p-2.5 text-sm outline-none"></div></div><div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-4"><div class="bg-slate-50 dark:bg-slate-900/50 p-4 border border-slate-300 dark:border-slate-700 rounded-xl"><h4 class="font-bold text-slate-700 dark:text-slate-300 text-sm mb-3">Língua Portuguesa (x1)</h4><div class="flex gap-4"><div><label class="text-[10px] text-slate-500 uppercase">Questões</label><input type="number" id="sim-qp" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded p-2 outline-none"></div><div><label class="text-[10px] text-slate-500 uppercase">Acertos</label><input type="number" id="sim-ap" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded p-2 outline-none"></div></div></div><div class="bg-slate-50 dark:bg-slate-900/50 p-4 border border-slate-300 dark:border-slate-700 rounded-xl"><h4 class="font-bold text-slate-700 dark:text-slate-300 text-sm mb-3">Matemática (x1)</h4><div class="flex gap-4"><div><label class="text-[10px] text-slate-500 uppercase">Questões</label><input type="number" id="sim-qm" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded p-2 outline-none"></div><div><label class="text-[10px] text-slate-500 uppercase">Acertos</label><input type="number" id="sim-am" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded p-2 outline-none"></div></div></div><div class="bg-slate-50 dark:bg-slate-900/50 p-4 border border-slate-300 dark:border-slate-700 rounded-xl"><h4 class="font-bold text-slate-700 dark:text-slate-300 text-sm mb-3">Específicos (x3)</h4><div class="flex gap-4"><div><label class="text-[10px] text-slate-500 uppercase">Questões</label><input type="number" id="sim-qe" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded p-2 outline-none"></div><div><label class="text-[10px] text-slate-500 uppercase">Acertos</label><input type="number" id="sim-ae" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded p-2 outline-none"></div></div></div></div><button onclick="adicionarSimulado()" class="mt-6 w-full bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black py-3 rounded-xl transition shadow-md">Registrar Simulado</button></div>
+         <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl bg-white dark:bg-slate-900"><table class="w-full table-simulado"><thead><tr><th colspan="2">Geral</th><th colspan="3">Português</th><th colspan="3">Matemática</th><th colspan="3">Específicos</th><th colspan="5">Desempenho</th></tr><tr><th>Simulado</th> <th>Data</th><th>Q</th> <th>A</th> <th>%</th><th>Q</th> <th>A</th> <th>%</th><th>Total A</th> <th>Total Q</th> <th>% Geral</th> <th>Pontuação Cesgranrio</th> <th>Tempo</th></tr></thead><tbody id="tabela-simulados-body" class="bg-slate-50 dark:bg-slate-900/50 text-sm"></tbody></table></div>
+      </section>
+
+     <!-- ABA ERROS -->
+      <section id="aba-erros" class="aba-conteudo hidden space-y-6">
+        <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-sm">
+            <h3 class="text-slate-900 dark:text-white font-black text-lg mb-4"><i class="fa-solid fa-bolt text-yellow-500 mr-2"></i> Correção Contínua (Em Lote)</h3>
+            
+            <!-- 🪄 MOTOR SMART PASTE QCONCURSOS & IA MEMÓRIA -->
+            <div class="bg-purple-50 dark:bg-purple-900/10 border border-purple-200 dark:border-purple-800/50 p-4 rounded-xl mb-6 fade-in-up shadow-sm">
+                <label class="text-[10px] text-purple-600 dark:text-purple-400 font-black uppercase tracking-widest block mb-2"><i class="fa-solid fa-brain mr-1"></i> Tradutor QConcursos (Cole aqui)</label>
+                <textarea id="qc-paste-area" rows="2" oninput="processarColagemQC(this.value)" placeholder="Cole o texto bruto do QC. Ex: 84Q199815 Português Sintaxe..." class="w-full bg-white dark:bg-slate-950 border border-purple-300 dark:border-purple-700 rounded-lg p-3 text-sm font-mono text-slate-700 dark:text-slate-300 outline-none focus:border-purple-500 transition resize-none"></textarea>
+            </div>
+
+            <!-- Cabeçalho Travado: Preencha uma vez por disciplina -->
+            <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700 mb-6 flex flex-col md:flex-row gap-4">
+                <div class="flex-1">
+                    <label class="text-[10px] text-slate-500 font-bold uppercase block mb-1"><i class="fa-solid fa-file-signature text-slate-400 mr-1"></i> Simulado da Sessão</label>
+                    <input list="lista-simulados-erros" id="erro-simulado" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded-lg p-2.5 text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-yellow-500 transition">
+                    <datalist id="lista-simulados-erros"></datalist>
+                </div>
+                <div class="flex-1">
+                    <label class="text-[10px] text-slate-500 font-bold uppercase block mb-1"><i class="fa-solid fa-book text-slate-400 mr-1"></i> Matéria em Correção</label>
+                    <select id="erro-materia" onchange="atualizarDatalistTopicos(this.value)" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded-lg p-2.5 text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-yellow-500 transition"></select>
+                </div>
+            </div>
+
+            <!-- Dados Individuais da Questão (Limpa a cada salvamento) -->
+            <div class="grid grid-cols-1 md:grid-cols-6 gap-4 items-end">
+                <div class="md:col-span-1">
+                    <label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Questão Nº</label>
+                    <input type="text" id="erro-questao" placeholder="Ex: 12" onkeypress="if(event.key === 'Enter') adicionarErro()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg p-2.5 text-sm font-black text-center outline-none focus:border-red-500">
+                </div>
+                <div class="md:col-span-3">
+                    <label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Tópico no Edital</label>
+                    <input list="lista-topicos-roteiro" id="erro-topico" placeholder="Assunto da questão..." onkeypress="if(event.key === 'Enter') adicionarErro()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg p-2.5 text-sm outline-none focus:border-red-500">
+                    <datalist id="lista-topicos-roteiro"></datalist>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Causa da Falha</label>
+                    <input list="lista-causas-raiz" id="erro-causa" placeholder="O que pegou?" onkeypress="if(event.key === 'Enter') adicionarErro()" class="w-full bg-red-50 dark:bg-red-900/20 border border-red-300 dark:border-red-900/50 rounded-lg p-2.5 text-sm outline-none text-red-900 dark:text-red-400 font-bold focus:border-red-500 transition">
+                    <datalist id="lista-causas-raiz">
+                        <option value="Conversão de Unidade (SI)">
+                        <option value="Interpretação Gráfico/Tabela">
+                        <option value="Erro de Conta">
+                        <option value="Falta de Base Teórica">
+                        <option value="Distração / Bobeira">
+                        <option value="Branco / Esquecimento">
+                    </datalist>
+                </div>
+                <div class="md:col-span-4">
+                    <label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Comentário Qconcursos / Resolução</label>
+                    <input type="text" id="erro-motivo" placeholder="Lembrete rápido de como resolver..." onkeypress="if(event.key === 'Enter') adicionarErro()" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg p-2.5 text-sm outline-none focus:border-blue-500">
+                </div>
+                <div class="md:col-span-2 flex h-[42px]">
+                    <label class="flex items-center justify-center gap-2 cursor-pointer bg-yellow-50 dark:bg-yellow-900/20 p-2 rounded-lg border border-yellow-300 dark:border-yellow-700/50 w-full hover:border-yellow-500 transition select-none">
+                        <input type="checkbox" id="erro-duvida" class="w-4 h-4 accent-yellow-500">
+                        <span class="text-[10px] uppercase font-black text-yellow-700 dark:text-yellow-500">Acertei com Círculo (Dúvida)</span>
+                    </label>
+                </div>
+            </div>
+            <button id="btn-salvar-erro" onclick="adicionarErro()" class="mt-6 w-full bg-red-600 hover:bg-red-500 text-white font-black py-4 rounded-xl transition shadow-[0_0_15px_rgba(220,38,38,0.3)]">
+                Registrar no Banco <kbd class="bg-red-800 text-[10px] px-2 py-0.5 rounded ml-2">ENTER</kbd>
+            </button>
+        </div>
+        
+        <!-- Tabela -->
+        <!-- 📊 ANALYTICS DE ERROS AVANÇADO (NOVO) -->
+        <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-sm mb-6 fade-in-up">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-slate-900 dark:text-white font-black text-lg"><i class="fa-solid fa-chart-pie text-purple-500 mr-2"></i> Analytics de Falhas</h3>
+                <span class="text-[10px] uppercase font-bold text-slate-500 bg-slate-100 dark:bg-slate-900 px-3 py-1 rounded-full">Painel Interativo</span>
+            </div>
+            
+            <!-- Controles de Filtro -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div class="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <label class="text-[10px] text-slate-500 font-bold uppercase block mb-2"><i class="fa-solid fa-filter mr-1"></i> Simulados e Avaliações <span class="text-slate-400 lowercase font-medium ml-1">(Segure CTRL para selecionar vários)</span></label>
+                    <select id="filtro-erros-simulados" multiple size="3" onchange="renderErrosAnalytics()" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded-lg p-2 text-xs font-bold text-slate-700 dark:text-slate-300 outline-none focus:border-purple-500 custom-scrollbar"></select>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-col justify-between">
+                    <div>
+                        <label class="text-[10px] text-slate-500 font-bold uppercase block mb-2"><i class="fa-solid fa-book-open mr-1"></i> Filtro por Matéria</label>
+                        <select id="filtro-erros-materia" onchange="renderErrosAnalytics()" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-600 rounded-lg p-2.5 text-sm font-bold text-slate-700 dark:text-slate-300 outline-none focus:border-purple-500">
+                            <option value="TODAS">Todas as Matérias</option>
+                        </select>
+                    </div>
+                    <button onclick="resetarFiltrosErros()" class="mt-2 text-[10px] font-black text-slate-500 hover:text-red-500 uppercase tracking-widest text-right transition"><i class="fa-solid fa-rotate-left mr-1"></i> Limpar Filtros</button>
+                </div>
+            </div>
+
+            <!-- KPIs -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div class="bg-red-50 dark:bg-red-900/10 p-4 rounded-xl border border-red-200 dark:border-red-500/30 text-center relative overflow-hidden">
+                    <div class="absolute -right-3 -bottom-3 opacity-10"><i class="fa-solid fa-bug text-5xl text-red-500"></i></div>
+                    <div class="text-[10px] uppercase font-bold text-red-500 dark:text-red-400 mb-1 relative z-10">Total Filtrado</div>
+                    <div class="text-3xl font-black text-red-600 dark:text-red-500 relative z-10 font-mono" id="kpi-erros-total">0</div>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700 text-center flex flex-col justify-center">
+                    <div class="text-[10px] uppercase font-bold text-slate-500 mb-1">Causa Raiz Crítica</div>
+                    <div class="text-sm mt-1 font-black text-slate-800 dark:text-white truncate px-2" id="kpi-erros-gargalo">-</div>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700 text-center flex flex-col justify-center">
+                    <div class="text-[10px] uppercase font-bold text-slate-500 mb-1">Tópico Mais Errado</div>
+                    <div class="text-sm mt-1 font-black text-blue-600 dark:text-blue-400 truncate px-2" id="kpi-erros-topico">-</div>
+                </div>
+            </div>
+
+            <!-- Gráficos -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-slate-50 dark:bg-slate-900/30 p-5 rounded-2xl border border-slate-200 dark:border-slate-700">
+                    <h4 class="text-[10px] font-black uppercase text-slate-500 mb-4 text-center tracking-widest">Distribuição de Causas</h4>
+                    <div class="relative h-[220px] w-full"><canvas id="chartErrosCausas"></canvas></div>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-900/30 p-5 rounded-2xl border border-slate-200 dark:border-slate-700">
+                    <h4 class="text-[10px] font-black uppercase text-slate-500 mb-4 text-center tracking-widest">Incidência por Tópico (Top 5)</h4>
+                    <div class="relative h-[220px] w-full"><canvas id="chartErrosTopicos"></canvas></div>
+                </div>
+            </div>
+        </div>
+        <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl">
+            <table class="w-full text-left border-collapse bg-white dark:bg-slate-900/50">
+                <thead><tr class="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 text-[10px] uppercase tracking-wider font-bold"><th class="p-4 w-28">Data</th><th class="p-4">Simulado</th><th class="p-4">Matéria / Tópico</th><th class="p-4 text-center">Q.</th><th class="p-4 text-center">Status Revisão</th><th class="p-4 text-center">Causa Raiz</th><th class="p-4">Ação / Resolução</th></tr></thead>
+                <tbody id="tabela-erros-body" class="divide-y divide-slate-200 dark:divide-slate-800/50 text-sm"></tbody>
+            </table>
+        </div>
+                
+      </section>
+  </main>
+
+  <script src="js/ponte.js"></script>
+  <!-- Interface principal, um arquivo por assunto (antigo app.js) -->
+  <script src="js/app/base.js"></script>
+  <script src="js/app/efeitos.js"></script>
+  <script src="js/app/mundo_vivo.js"></script>
+  <script src="js/app/gamificacao.js"></script>
+  <script src="js/app/economia.js"></script>
+  <script src="js/app/dashboard.js"></script>
+  <script src="js/app/roteiro.js"></script>
+  <script src="js/app/simulados.js"></script>
+  <script src="js/app/erros.js"></script>
+  <script src="js/app/cronometro.js"></script>
+  <script src="js/app/sessao_aberta.js"></script>
+  <script src="js/app/diagnostico.js"></script>
+  <script src="js/app/navegacao.js"></script>
+  <script src="js/app/inicio.js"></script>
+  <!-- Módulos do plano de estudo (v1.1) -->
+  <script src="js/modulos/nucleo.js"></script>
+  <script src="js/modulos/tempo_extra.js"></script>
+  <script src="js/modulos/sugestao.js"></script>
+  <script src="js/modulos/ponte_qc.js"></script>
+  <script src="js/modulos/plano_inteligente.js"></script>
+  <script src="js/modulos/estudar.js"></script>
+  <script src="js/modulos/motivacao.js"></script>
+  <script src="js/modulos/sobre_dados.js"></script>
+  <script src="js/modulos/sobre.js"></script>
+  <script src="js/modulos/prioridades.js"></script>
+  <script src="js/modulos/prova.js"></script>
+  <script src="js/modulos/conteudo.js"></script>
+  <script src="js/modulos/treino.js"></script>
+  <script src="js/modulos/raiox.js"></script>
+  <script src="js/modulos/calendario.js"></script>
+  <script src="js/modulos/aquecimento.js"></script>
+  <script src="js/modulos/boss_painel.js"></script>
+<script src="js/modulos/evolucao.js"></script>
+  <script src="js/modulos/ajustes.js"></script>
+  <script src="js/modulos/gemini.js"></script>
+  <script src="js/modulos/boletim.js"></script>
+  <script src="js/modulos/mini_crono.js"></script>
+  <script src="js/modulos/jogo.js"></script>
+  <script src="js/app/layout.js"></script>
+
+  <!-- MÓDULO RECOVERY ENGINE: INTERFACE DO MODAL -->
+  <div id="modal-recovery-report" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[90] flex items-center justify-center hidden">
+      <div class="bg-slate-900 border border-blue-500/50 p-6 rounded-3xl max-w-md w-full mx-4 shadow-[0_0_40px_rgba(59,130,246,0.2)] relative">
+          <button onclick="document.getElementById('modal-recovery-report').classList.add('hidden')" class="absolute top-4 right-4 text-slate-400 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+          <div class="flex items-center gap-3 mb-6">
+              <div class="w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 text-2xl"><i class="fa-solid fa-bed-pulse"></i></div>
+              <div>
+                  <h3 class="text-xl font-bold text-white">Recovery Report</h3>
+                  <p class="text-xs text-blue-300">Fechamento do Ciclo Semanal</p>
+              </div>
+          </div>
+          
+          <div class="space-y-3 mb-6 bg-slate-950 p-4 rounded-xl border border-slate-800">
+              <div class="flex justify-between text-xs text-slate-300"><span>Consistência</span><span id="rec-stars-cons" class="text-yellow-500"></span></div>
+              <div class="flex justify-between text-xs text-slate-300"><span>Qualidade</span><span id="rec-stars-qual" class="text-yellow-500"></span></div>
+              <div class="flex justify-between text-xs text-slate-300"><span>Evolução</span><span id="rec-stars-evol" class="text-yellow-500"></span></div>
+              <div class="flex justify-between text-xs text-slate-300"><span>Recuperação</span><span id="rec-stars-rec" class="text-yellow-500"></span></div>
+          </div>
+
+          <div class="bg-blue-900/10 border border-blue-500/30 p-4 rounded-xl text-center mb-6">
+              <div class="text-[10px] uppercase tracking-widest text-blue-400 font-bold mb-1">Capital de Recuperação</div>
+              <div class="text-4xl font-black text-white font-mono" id="rec-ir-val">0/100</div>
+              <div class="text-xs text-slate-300 mt-2">Recuperação Liberada: <span id="rec-status-val" class="font-bold text-blue-400">Moderada</span></div>
+              <div class="text-xs text-slate-300 mt-1">Desconto na Loja: <span id="rec-desc-val" class="font-bold text-green-400">0%</span></div>
+          </div>
+
+          <div class="text-[11px] text-slate-400 italic leading-relaxed border-l-2 border-blue-500/50 pl-3 mb-6" id="rec-resumo-txt">
+              Aguardando IA...
+          </div>
+
+          <button onclick="assimilarRecoveryReport()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-3.5 rounded-xl transition shadow-lg text-sm uppercase tracking-wide">
+              Assimilar Plano de Recuperação
+          </button>
+      </div>
+  </div>
+  <!-- MODAL: MUNDO VIVO (TERMINAL DA REFINARIA) -->
+  <div id="modal-mundo-vivo" class="fixed inset-0 bg-slate-950/95 backdrop-blur-lg hidden flex items-center justify-center z-[100] transition-opacity p-4">
+      <div class="bg-slate-900 border border-amber-500/50 rounded-3xl w-full max-w-5xl shadow-[0_0_80px_rgba(245,158,11,0.15)] relative overflow-hidden flex flex-col max-h-[95vh] md:max-h-[85vh]">
+          
+          <!-- Cabeçalho do Modal -->
+          <div class="bg-black/50 border-b border-amber-500/30 p-6 flex justify-between items-center relative z-10">
+              <div class="flex items-center gap-4">
+                  <div class="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-500/50 flex items-center justify-center text-amber-400 text-2xl animate-pulse">
+                      <i class="fa-solid fa-earth-americas"></i>
+                  </div>
+                  <div>
+                      <h3 class="text-2xl font-black text-white uppercase tracking-widest drop-shadow-[0_0_10px_rgba(245,158,11,0.5)]">Terminal Mundo Vivo</h3>
+                      <p class="text-xs text-amber-400 font-mono" id="mv-status-global">Status: Sincronizando dados geopolíticos...</p>
+                  </div>
+              </div>
+              <button onclick="document.getElementById('modal-mundo-vivo').classList.add('hidden')" class="text-slate-500 hover:text-red-500 transition-colors text-2xl w-10 h-10 flex items-center justify-center bg-slate-800 rounded-full hover:bg-red-500/20"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+
+          <!-- Corpo do Modal (Grid 2 Colunas) -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 flex-1 overflow-hidden">
+              
+              <!-- COLUNA ESQUERDA: Mapa de Territórios e Stats -->
+              <div class="p-6 border-r border-slate-800 flex flex-col overflow-y-auto custom-scrollbar">
+                  
+                  <h4 class="text-xs text-slate-500 font-black uppercase tracking-widest mb-4 flex items-center"><i class="fa-solid fa-map text-slate-400 mr-2"></i> Mapa Tático da Refinaria</h4>
+                  
+                  <!-- 🗺️ MOTOR GRÁFICO: MAPA PIXELADO DE TERRITÓRIO -->
+                  <div class="w-full h-40 shrink-0 bg-slate-950 border border-slate-800 rounded-xl mb-6 relative overflow-hidden shadow-inner cursor-crosshair">
+                      <!-- O Canvas onde o Javascript vai pintar os blocos de guerra -->
+                      <canvas id="mapa-faccoes" class="w-full h-full" style="image-rendering: pixelated;"></canvas>
+                      <!-- Scanlines (Efeito de Monitor Militar Cyberpunk) -->
+                      <div class="absolute inset-0 pointer-events-none opacity-30" style="background-image: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,1) 2px, rgba(0,0,0,1) 4px);"></div>
+                      
+                      <div class="absolute top-2 right-2 flex items-center gap-1.5 bg-black/50 px-2 py-0.5 rounded border border-red-500/30">
+                          <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+                          <span class="text-[9px] text-red-500 font-black font-mono tracking-widest">AO VIVO</span>
+                      </div>
+                  </div>
+
+                  <h4 class="text-xs text-slate-500 font-black uppercase tracking-widest mb-4 flex items-center"><i class="fa-solid fa-chart-simple text-slate-400 mr-2"></i> Controle Numérico de Setores</h4>
+                  
+                  <!-- As barras de domínio continuarão existindo aqui -->
+                  <div id="mv-territorios-container" class="space-y-6 mb-8"></div>
+
+                  <!-- Estatísticas de Guerra -->
+                  <h4 class="text-xs text-slate-500 font-black uppercase tracking-widest mb-4 flex items-center"><i class="fa-solid fa-satellite-dish text-slate-400 mr-2"></i> Relatório do Alto Comando</h4>
+                  <div class="grid grid-cols-2 gap-4">
+                      <div class="bg-slate-950 border border-slate-800 p-4 rounded-2xl">
+                          <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Nível de Ameaça (Boss)</div>
+                          <div class="text-lg font-black text-red-500 font-mono" id="mv-stat-boss">Mk. I</div>
+                      </div>
+                      <div class="bg-slate-950 border border-slate-800 p-4 rounded-2xl">
+                          <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Força da Aliança</div>
+                          <div class="text-lg font-black text-blue-400 font-mono" id="mv-stat-alianca">0%</div>
+                      </div>
+                      <div class="bg-slate-950 border border-slate-800 p-4 rounded-2xl col-span-2 flex items-center gap-4">
+                          <div class="w-10 h-10 rounded-full bg-orange-500/20 text-orange-500 flex items-center justify-center text-xl shrink-0 border border-orange-500/30"><i class="fa-solid fa-fire"></i></div>
+                          <div>
+                              <div class="text-[10px] uppercase text-slate-500 font-bold">Ofensiva Sustentada</div>
+                              <div class="text-sm font-black text-white">Você domina o campo há <span id="mv-stat-streak" class="text-orange-400">0 dias</span>.</div>
+                          </div>
+                      </div>
+                  </div>
+              </div>
+
+              <!-- COLUNA DIREITA: Feed do Jornal Operante -->
+              <div class="p-6 flex flex-col bg-slate-950/50 min-h-0">
+                  <h4 class="text-xs text-amber-500 font-black uppercase tracking-widest mb-4 flex items-center"><i class="fa-solid fa-rss text-amber-400 mr-2 animate-pulse"></i> Feed de Transmissões em Tempo Real</h4>
+                  
+                  <!-- Container do Terminal (Scroll) -->
+                  <div class="flex-1 bg-black border border-slate-800 rounded-2xl p-4 overflow-y-auto custom-scrollbar font-mono text-sm space-y-4" id="mv-feed-noticias">
+                      <!-- As notícias entram aqui via JS -->
+                  </div>
+              </div>
+
+          </div>
+      </div>
+  </div>
+  <!-- NAV BAR INFERIOR (Aparece APENAS no Celular na Vertical) -->
+<nav class="md:hidden fixed bottom-0 left-0 right-0 bg-slate-950/95 backdrop-blur-lg border-t border-slate-800 flex justify-around items-center py-2 px-1 z-40">
+  <button onclick="mudarAba('aba-dashboard')" class="flex flex-col items-center text-slate-400 focus:text-yellow-500">
+    <i class="fa-solid fa-chart-pie text-lg"></i>
+    <span class="text-[9px] font-bold mt-1">Geral</span>
+  </button>
+  <button onclick="mudarAba('aba-roteiro')" class="flex flex-col items-center text-slate-400 focus:text-yellow-500">
+    <i class="fa-solid fa-list-check text-lg"></i>
+    <span class="text-[9px] font-bold mt-1">Roteiro</span>
+  </button>
+  <button onclick="mudarAba('aba-cronometro')" class="flex flex-col items-center text-red-500 focus:text-red-400">
+    <div class="w-10 h-10 -mt-5 rounded-full bg-red-600 text-white flex items-center justify-center shadow-lg border-2 border-slate-950">
+      <i class="fa-solid fa-skull text-base"></i>
+    </div>
+    <span class="text-[9px] font-bold mt-0.5">Boss</span>
+  </button>
+  <button onclick="mudarAba('aba-mercado')" class="flex flex-col items-center text-purple-400 focus:text-purple-300">
+    <i class="fa-solid fa-store text-lg"></i>
+    <span class="text-[9px] font-bold mt-1">Loja</span>
+  </button>
+  <button onclick="mudarAba('aba-erros')" class="flex flex-col items-center text-slate-400 focus:text-yellow-500">
+    <i class="fa-solid fa-bug text-lg"></i>
+    <span class="text-[9px] font-bold mt-1">Erros</span>
+  </button>
+</nav>
+<!-- MODAL DIÁRIO DE LEITURA (POSICIONADO NA RAIZ DO DOM) -->
+<div id="modal-analytics-leitura" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md hidden flex items-center justify-center z-[110] transition-opacity p-4">
+    <div class="bg-slate-900 border border-blue-500/30 rounded-3xl w-full max-w-4xl shadow-2xl relative overflow-hidden flex flex-col max-h-[90vh]">
+        <div class="p-6 border-b border-slate-800 flex justify-between items-center relative z-10">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-blue-500/20 border border-blue-500/50 flex items-center justify-center text-blue-400 text-2xl">
+                    <i class="fa-solid fa-book-open-reader"></i>
+                </div>
+                <div>
+                    <h3 class="text-2xl font-black text-white uppercase tracking-widest">Diário de Leitura</h3>
+                    <p class="text-xs text-blue-400 font-mono">Analytics de Consumo de PDFs e Materiais</p>
+                </div>
+            </div>
+            <button onclick="document.getElementById('modal-analytics-leitura').classList.add('hidden')" class="text-slate-500 hover:text-white transition-colors text-2xl w-10 h-10 flex items-center justify-center bg-slate-800 rounded-full hover:bg-red-500/20"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        
+        <div class="p-6 overflow-y-auto space-y-6 flex-1 custom-scrollbar">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-slate-950 border border-slate-800 p-4 rounded-xl text-center shadow-inner">
+                    <div class="text-[10px] text-slate-500 uppercase font-bold">Total Lido Global</div>
+                    <div class="text-4xl font-black text-blue-400 font-mono my-1" id="dl-lido">0</div>
+                    <div class="text-xs text-slate-500 font-bold">páginas</div>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 p-4 rounded-xl text-center shadow-inner">
+                    <div class="text-[10px] text-slate-500 uppercase font-bold">Meta do Edital Mapeada</div>
+                    <div class="text-4xl font-black text-slate-300 font-mono my-1" id="dl-total">0</div>
+                    <div class="text-xs text-slate-500 font-bold">páginas totais</div>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 p-4 rounded-xl text-center shadow-inner flex flex-col justify-center">
+                    <div class="text-[10px] text-slate-500 uppercase font-bold">Aproveitamento Médio</div>
+                    <div class="text-4xl font-black text-emerald-400 font-mono my-1" id="dl-media">0%</div>
+                    <div class="w-full bg-slate-900 h-2 rounded-full mt-2 overflow-hidden border border-slate-800"><div id="dl-barra" class="bg-emerald-400 h-2 rounded-full transition-all duration-1000" style="width:0%"></div></div>
+                </div>
+            </div>
+            
+            <div class="bg-slate-950 border border-slate-800 p-5 rounded-2xl shadow-inner">
+                <h4 class="text-[10px] font-black uppercase text-slate-500 mb-4 text-center tracking-widest"><i class="fa-solid fa-chart-simple mr-1"></i> Páginas Lidas por Disciplina</h4>
+                <div class="relative h-[250px] w-full"><canvas id="chart-diario-leitura"></canvas></div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- MODAL: INTELIGÊNCIA DO EDITAL PETROBRAS -->
+  <div id="modal-edital-detalhado" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md hidden flex items-center justify-center z-[120] transition-opacity p-4">
+      <div class="bg-slate-900 border border-blue-500/30 rounded-3xl w-full max-w-5xl shadow-[0_0_50px_rgba(59,130,246,0.15)] relative overflow-hidden flex flex-col max-h-[95vh]">
+          
+          <!-- Cabeçalho -->
+          <div class="p-6 border-b border-slate-800 flex justify-between items-center bg-black/40">
+              <div class="flex items-center gap-4">
+                  <div class="w-12 h-12 rounded-xl bg-blue-500/20 border border-blue-500/50 flex items-center justify-center text-blue-400 text-2xl">
+                      <i class="fa-solid fa-map-location-dot"></i>
+                  </div>
+                  <div>
+                      <h3 class="text-2xl font-black text-white uppercase tracking-widest">Inteligência do Edital</h3>
+                      <p class="text-xs text-blue-400 font-mono">Projeções, Pesos e Simulador Tático</p>
+                  </div>
+              </div>
+              <button onclick="fecharModalEdital()" class="text-slate-500 hover:text-red-500 transition-colors text-2xl w-10 h-10 flex items-center justify-center bg-slate-800 rounded-full hover:bg-red-500/20"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          
+          <!-- Corpo do Modal (Scrollável) -->
+          <div class="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-8">
+              
+              <!-- TOP: Gráficos de Composição -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div class="bg-slate-950 border border-slate-800 p-5 rounded-2xl">
+                      <h4 class="text-[10px] font-black uppercase text-slate-500 mb-4 tracking-widest text-center">Peso do Edital (Páginas por Matéria)</h4>
+                      <div class="relative h-48 w-full"><canvas id="chartEditalComposicao"></canvas></div>
+                  </div>
+                  <div class="bg-slate-950 border border-slate-800 p-5 rounded-2xl flex flex-col items-center justify-center">
+                      <h4 class="text-[10px] font-black uppercase text-slate-500 mb-4 tracking-widest text-center">Progresso de Leitura Global</h4>
+                      <div class="relative h-40 w-full mb-2"><canvas id="chartEditalStatus"></canvas></div>
+                  </div>
+              </div>
+
+              <!-- MEIO: Simulador Tático de Metas -->
+              <div class="bg-gradient-to-r from-blue-900/20 to-indigo-900/20 border border-blue-500/30 p-6 rounded-2xl flex flex-col md:flex-row items-center gap-6">
+                  <div class="flex-1 w-full">
+                      <h4 class="text-blue-400 font-black text-sm uppercase tracking-widest mb-1"><i class="fa-solid fa-sliders mr-2"></i> Simulador de Prova (Ajuste Manual)</h4>
+                      <p class="text-xs text-slate-400 mb-4">Faltam <strong id="simulador-pags-pendentes" class="text-white">0</strong> páginas para fechar o edital. Defina a data da prova para descobrir sua meta diária obrigatória.</p>
+                      
+                      <div class="flex items-center gap-3">
+                          <input type="date" id="simulador-data-alvo" onchange="calcularSimuladorEdital()" class="bg-slate-950 border border-blue-500/50 text-white font-bold rounded-xl px-4 py-3 outline-none focus:border-blue-400 shadow-inner w-full md:w-auto">
+                      </div>
+                  </div>
+                  
+                  <div class="bg-slate-950 border border-slate-800 p-4 rounded-xl min-w-[150px] text-center shadow-lg" id="simulador-resultado-meta">
+                      <!-- Injetado via JS -->
+                      <div class="text-slate-600 text-xs mt-3 italic">Defina a data...</div>
+                  </div>
+              </div>
+
+              <!-- BOTTOM: Cards de Previsão Separada por Matéria -->
+              <div>
+                  <h4 class="text-xs text-slate-400 font-black uppercase tracking-widest mb-4 border-b border-slate-800 pb-2"><i class="fa-solid fa-list-check mr-2"></i> Raio-X de Velocidade por Disciplina</h4>
+                  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="detalhes-edital-cards">
+                      <!-- Renderizado via JS -->
+                  </div>
+              </div>
+
+          </div>
+      </div>
+  </div>
+  <!-- MODAL: HISTÓRICO DA OFENSIVA -->
+<div id="modal-historico-ofensiva" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md hidden flex items-center justify-center z-[130] p-4">
+    <div class="bg-slate-900 border border-orange-500/40 rounded-3xl w-full max-w-lg shadow-[0_0_50px_rgba(249,115,22,0.15)] relative overflow-hidden flex flex-col max-h-[85vh]">
+        
+        <div class="p-6 border-b border-slate-800 flex justify-between items-center bg-black/40">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-orange-500/20 border border-orange-500/40 flex items-center justify-center text-orange-400 text-xl">
+                    <i class="fa-solid fa-fire"></i>
+                </div>
+                <div>
+                    <h3 class="text-xl font-black text-white uppercase tracking-wider">Histórico de Ofensiva</h3>
+                    <p class="text-xs text-orange-400 font-mono">Registro Histórico de Constância</p>
+                </div>
+            </div>
+            <button onclick="document.getElementById('modal-historico-ofensiva').classList.add('hidden')" class="text-slate-500 hover:text-white transition text-xl w-8 h-8 flex items-center justify-center bg-slate-800 rounded-full"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div class="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-6">
+            <!-- KPIs -->
+            <div class="grid grid-cols-3 gap-3">
+                <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl text-center">
+                    <div class="text-[9px] uppercase font-bold text-slate-500">Atual</div>
+                    <div id="ofensiva-atual-modal" class="text-lg font-black text-orange-400 font-mono mt-1">0d</div>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl text-center">
+                    <div class="text-[9px] uppercase font-bold text-slate-500">Recorde</div>
+                    <div id="ofensiva-recorde-modal" class="text-lg font-black text-yellow-400 font-mono mt-1">0d</div>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl text-center">
+                    <div class="text-[9px] uppercase font-bold text-slate-500">Dias Totais</div>
+                    <div id="ofensiva-totais-modal" class="text-lg font-black text-blue-400 font-mono mt-1">0d</div>
+                </div>
+            </div>
+
+            <!-- Lista de Todos os Dias Estudados -->
+            <div>
+                <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Dias com Foco Registrado</h4>
+                <div id="ofensiva-lista-dias" class="space-y-2 max-h-60 overflow-y-auto pr-1 custom-scrollbar">
+                    <!-- Injetado via JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>
