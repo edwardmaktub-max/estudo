@@ -1,0 +1,51 @@
+/* Modo app do celular (v2.43). Entra só na cópia do index.html que vai para o celular (celular.py, SHIM). */
+html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+
+/* o que é do PC: barra de baixo antiga e o letreiro do topo */
+nav.md\:hidden, #bar-jornal-global { display: none !important; }
+main { padding-bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+main > header { padding-top: .5rem !important; }
+/* o nome da aba já está na faixa de cima; os botões do cabeçalho quebram linha em vez de sair da tela */
+#header-esquerda { display: none !important; }
+#header-direita { flex-shrink: 1 !important; flex-wrap: wrap; row-gap: 6px; min-width: 0; width: 100%; overflow: visible !important; }
+
+/* nada cortado na direita */
+.aba-conteudo :where(div, section, article, form, table, canvas, img, svg, pre, iframe) { max-width: 100%; }
+.aba-conteudo :where(.grid, .flex) > * { min-width: 0; }
+.aba-conteudo :where(p, span, h1, h2, h3, h4, li, td) { overflow-wrap: break-word; }
+
+/* alvos de toque */
+.aba-conteudo :where(button, select, input:not([type=checkbox]):not([type=radio]), textarea) { min-height: 40px; }
+.aba-conteudo input[type=checkbox], .aba-conteudo input[type=radio] { min-width: 22px; min-height: 22px; }
+
+/* tabelas viram cartões */
+table.cel-cartao, table.cel-cartao > tbody, table.cel-cartao > tbody > tr, table.cel-cartao > tbody > tr > td { display: block; width: 100% !important; }
+table.cel-cartao > thead { display: none; }
+table.cel-cartao > tbody > tr { border: 1px solid #1e293b !important; border-radius: 14px; margin: 0 0 10px; padding: 6px 12px; background: rgba(15, 23, 42, .6); }
+table.cel-cartao > tbody > tr > td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0 !important;
+  border: 0 !important; text-align: right; white-space: normal !important; }
+table.cel-cartao > tbody > tr > td > * { max-width: 70%; }
+/* célula com bloco (aula, leitura...): rótulo em cima, conteúdo embaixo, largura toda */
+table.cel-cartao > tbody > tr > td:has(> div) { flex-direction: column; align-items: stretch; text-align: left; gap: 4px; }
+table.cel-cartao > tbody > tr > td:has(> div) > * { max-width: 100%; }
+table.cel-cartao > tbody > tr > td::before { content: attr(data-rotulo); font-size: 11px; font-weight: 800; letter-spacing: .04em;
+  text-transform: uppercase; color: #64748b; text-align: left; flex-shrink: 0; }
+table.cel-cartao > tbody > tr > td[data-rotulo=""] { justify-content: flex-end; }
+table.cel-cartao > tbody > tr > td[data-rotulo=""]::before { display: none; }
+table.cel-cartao > tbody > tr > td:empty { display: none; }
+:where(div, section):has(> table.cel-cartao) { overflow-x: visible !important; min-width: 0 !important; }
+
+/* barra de baixo: 4 atalhos + menu */
+#cel-barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 42; display: grid; grid-template-columns: repeat(5, 1fr);
+  background: rgba(2, 6, 23, .97); border-top: 1px solid #1e293b; padding-bottom: env(safe-area-inset-bottom); }
+#cel-barra button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 60px;
+  padding: 6px 0; background: none; border: 0; color: #64748b; font: 700 10.5px/1 system-ui, sans-serif; }
+#cel-barra button i { font-size: 19px; }
+#cel-barra button.ativo { color: #fbbf24; }
+
+/* menu de tela cheia com todas as abas (cópia do menu lateral do PC) */
+#cel-menu { position: fixed; inset: 0; z-index: 41; overflow-y: auto; background: #020617;
+  padding: 10px 10px calc(80px + env(safe-area-inset-bottom)); }
+#cel-menu .lay-oculto { display: none !important; }
+#cel-menu button { min-height: 48px; }
+#cel-menu[hidden] { display: none; }
