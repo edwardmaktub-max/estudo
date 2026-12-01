@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<title>Meu estudo</title>
+<style>
+  :root { --fundo:#0b1220; --cartao:#131c2e; --linha:#22304a; --texto:#e6edf7; --fraco:#8b9ab3; --verde:#34d399; --amarelo:#fbbf24; --vermelho:#f87171; --azul:#60a5fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fundo); color:var(--texto); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         padding:max(16px, env(safe-area-inset-top)) 14px 32px; }
+  main { max-width:560px; margin:0 auto; }
+  h1 { font-size:20px; margin:4px 0 2px; }
+  h2 { font-size:13px; letter-spacing:.06em; text-transform:uppercase; color:var(--fraco); margin:0 0 10px; font-weight:600; }
+  .sub { color:var(--fraco); font-size:13px; }
+  .cartao { background:var(--cartao); border:1px solid var(--linha); border-radius:14px; padding:14px; margin:12px 0; }
+  .numeros { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+  .num b { display:block; font-size:24px; font-variant-numeric:tabular-nums; }
+  .num span { color:var(--fraco); font-size:12px; }
+  ul { list-style:none; margin:0; padding:0; }
+  li { padding:8px 0; border-top:1px solid var(--linha); }
+  li:first-child { border-top:0; padding-top:0; }
+  .linha { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
+  .min { color:var(--fraco); font-size:13px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .barra { height:6px; background:var(--linha); border-radius:3px; margin-top:5px; overflow:hidden; }
+  .barra i { display:block; height:100%; border-radius:3px; }
+  .dias { display:flex; gap:4px; margin-top:10px; }
+  .dias i { flex:1; height:10px; border-radius:3px; background:var(--linha); }
+  .feito { background:var(--verde)!important; } .escudo { background:var(--azul)!important; } .zerou { background:var(--vermelho)!important; }
+  .pendente { background:transparent!important; outline:1px dashed var(--fraco); }
+  .aviso { background:#3a2a07; border-color:#6b4e0e; color:#fde68a; font-size:14px; }
+  form { display:flex; flex-direction:column; gap:10px; }
+  input[type=password] { font:inherit; padding:12px; border-radius:10px; border:1px solid var(--linha); background:#0e1626; color:var(--texto); }
+  button { font:inherit; font-weight:600; padding:12px; border-radius:10px; border:0; background:var(--azul); color:#06101f; }
+  button.leve { background:transparent; color:var(--fraco); border:1px solid var(--linha); font-weight:400; padding:8px 12px; font-size:14px; }
+  label { color:var(--fraco); font-size:14px; display:flex; gap:8px; align-items:center; }
+  .erro { color:var(--vermelho); min-height:1.4em; font-size:14px; }
+  .rodape { display:flex; gap:8px; justify-content:center; margin-top:18px; }
+  [hidden] { display:none!important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="entrar">
+    <h1>Meu estudo</h1>
+    <p class="sub">Painel só de leitura, atualizado pelo programa do PC.</p>
+    <form class="cartao" id="form">
+      <input type="password" id="senha" placeholder="Senha do painel" autocomplete="current-password" required>
+      <label><input type="checkbox" id="lembrar" checked> Lembrar neste celular</label>
+      <button>Abrir</button>
+      <div class="erro" id="erro" role="alert"></div>
+    </form>
+  </section>
+  <section id="painel" hidden></section>
+</main>
+<script>
+"use strict";
+const enc = s => new TextEncoder().encode(s);
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const chaveHmac = raw => crypto.subtle.importKey("raw", raw, {name: "HMAC", hash: "SHA-256"}, false, ["sign"]);
+const h = async (k, m) => new Uint8Array(await crypto.subtle.sign("HMAC", k, m));
+
+// Mesmo esquema de app/servicos/celular.py: PBKDF2 → HMAC em modo contador + etiqueta HMAC.
+async function decifrar(env, senha) {
+  const sal = b64(env.sal), nonce = b64(env.nonce), ct = b64(env.dados), tag = b64(env.tag);
+  const base = await crypto.subtle.importKey("raw", enc(senha), "PBKDF2", false, ["deriveBits"]);
+  const k = await chaveHmac(new Uint8Array(await crypto.subtle.deriveBits({name: "PBKDF2", salt: sal, iterations: env.iter, hash: "SHA-256"}, base, 256)));
+  const msg = new Uint8Array(nonce.length + ct.length); msg.set(nonce); msg.set(ct, nonce.length);
+  const t = await h(await chaveHmac(await h(k, enc("etiqueta"))), msg);
+  if (t.length !== tag.length || t.some((x, i) => x !== tag[i])) throw new Error("senha");
+  const kc = await chaveHmac(await h(k, enc("cifra")));
+  const blocos = await Promise.all(Array.from({length: Math.ceil(ct.length / 32)}, (_, i) => {
+    const m = new Uint8Array(20); m.set(nonce); new DataView(m.buffer).setUint32(16, i); return h(kc, m);
+  }));
+  const out = ct.map((x, i) => x ^ blocos[i >> 5][i & 31]);
+  return JSON.parse(new TextDecoder().decode(out));
+}
+
+const pct = x => x == null ? "—" : Math.round(x * 100) + "%";
+const cor = x => x == null ? "var(--linha)" : x >= .7 ? "var(--verde)" : x >= .4 ? "var(--amarelo)" : "var(--vermelho)";
+const dataBR = s => s ? s.slice(0, 10).split("-").reverse().join("/") : "";
+
+function desenhar(d) {
+  const hojeISO = new Date().toLocaleDateString("sv");   // AAAA-MM-DD no fuso do celular
+  const velho = !String(d.gerado_em).startsWith(hojeISO);
+  const sq = d.sequencia || {}, r = d.ritmo || {}, g = d.geral || {}, p = d.prova || {};
+  const blocos = (d.hoje?.blocos || []).map(b => `<li><div class="linha"><span>${esc(b.titulo)}${b.materia ? ` · ${esc(b.materia)}` : ""}</span><span class="min">${esc(b.minutos)} min</span></div>${b.meta ? `<div class="sub">${esc(b.meta)}</div>` : ""}</li>`).join("");
+  const revs = (d.revisoes || []).map(t => `<li><div class="linha"><span>${esc(t.assunto)}</span><span class="min">${t.atraso > 0 ? `${esc(t.atraso)}d atrasada` : "hoje"}</span></div><div class="sub">${esc(t.materia)}</div></li>`).join("");
+  const mats = (g.por_materia || []).map(m => `<li><div class="linha"><span>${esc(m.materia)}</span><span class="min">${pct(m.taxa)} · aulas ${esc(m.aulas_ok)}/${esc(m.aulas)}</span></div><div class="barra"><i style="width:${m.taxa == null ? 0 : Math.round(m.taxa * 100)}%;background:${cor(m.taxa)}"></i></div></li>`).join("");
+  const prio = (d.prioridades || []).map(m => `<li><b>${esc(m.materia)}</b><div class="sub">${(m.motivos || []).map(esc).join(" · ")}</div></li>`).join("");
+  const dias = (sq.dias || []).map(x => `<i class="${esc(x.estado)}" title="${esc(dataBR(x.data))}: ${esc(x.estado)}"></i>`).join("");
+  document.getElementById("painel").innerHTML = `
+    <h1>Meu estudo</h1>
+    <p class="sub">Atualizado em ${esc(dataBR(d.gerado_em))} às ${esc(String(d.gerado_em).slice(11, 16))}</p>
+    ${velho ? `<div class="cartao aviso">Estes dados são do último backup (${esc(dataBR(d.gerado_em))}). O plano de "hoje" abaixo é daquele dia. Abra o programa no PC para atualizar.</div>` : ""}
+    <div class="cartao"><h2>Prova</h2><div class="numeros">
+      <div class="num"><b>${esc(p.dias ?? "—")}</b><span>dias até a prova</span></div>
+      <div class="num"><b>${esc(sq.atual ?? 0)}</b><span>dias de ofensiva (recorde ${esc(sq.recorde ?? 0)})</span></div>
+      <div class="num"><b>${esc(d.erros_pendentes ?? 0)}</b><span>erros para revisar</span></div></div>
+      <p class="sub">${esc(dataBR(p.data))}${p.estimada ? " (data estimada)" : ""} · ${esc(p.cargo)}</p>
+      <div class="dias">${dias}</div></div>
+    <div class="cartao"><h2>Plano do dia ${esc(dataBR(d.hoje?.data))} · ${esc(d.hoje?.minutos ?? 0)} min</h2>
+      <p class="sub">Meta ${esc(r.meta_min)} min · estudado ${esc(r.estudado_hoje_min)} min · ${esc(r.protocolo)}</p>
+      <ul>${blocos || "<li class='sub'>Dia de folga.</li>"}</ul>
+      ${r.conselho ? `<p class="sub">${esc(r.conselho)}</p>` : ""}</div>
+    <div class="cartao"><h2>Revisões e flashcards</h2>
+      <p>${esc(d.flashcards?.revisoes ?? 0)} flashcards para revisar + ${esc(d.flashcards?.novos ?? 0)} novos</p>
+      <ul>${revs || "<li class='sub'>Nenhuma revisão de tópico vencida.</li>"}</ul></div>
+    <div class="cartao"><h2>Onde focar</h2><ul>${prio || "<li class='sub'>—</li>"}</ul></div>
+    <div class="cartao"><h2>Geral</h2><div class="numeros">
+      <div class="num"><b>${esc(g.horas ?? 0)}</b><span>horas estudadas</span></div>
+      <div class="num"><b>${esc(g.questoes?.pct ?? 0)}%</b><span>acerto em ${esc(g.questoes?.feitas ?? 0)} questões</span></div>
+      <div class="num"><b>${esc(g.aulas?.concluidas ?? 0)}/${esc(g.aulas?.total ?? 0)}</b><span>aulas concluídas</span></div></div>
+      ${d.roteiro_semana ? `<p class="sub">Roteiro da semana: ${esc(d.roteiro_semana.feitas)} de ${esc(d.roteiro_semana.meta)} aulas</p>` : ""}</div>
+    <div class="cartao"><h2>Acerto por matéria</h2><ul>${mats}</ul></div>
+    <div class="rodape"><button class="leve" id="atualizar">Atualizar</button><button class="leve" id="sair">Sair</button></div>`;
+  document.getElementById("atualizar").onclick = () => abrir(senhaAtual);
+  document.getElementById("sair").onclick = () => { localStorage.removeItem("senha"); location.reload(); };
+}
+
+let senhaAtual = "";
+async function abrir(senha) {
+  const erro = document.getElementById("erro");
+  erro.textContent = "Abrindo…";
+  try {
+    const resp = await fetch("dados.enc", {cache: "no-store"});
+    if (!resp.ok) throw new Error("rede");
+    const dados = await decifrar(await resp.json(), senha);
+    senhaAtual = senha;
+    if (document.getElementById("lembrar").checked) localStorage.setItem("senha", senha);
+    desenhar(dados);
+    document.getElementById("entrar").hidden = true;
+    document.getElementById("painel").hidden = false;
+    erro.textContent = "";
+  } catch (e) {
+    if (e.message === "senha") localStorage.removeItem("senha");
+    document.getElementById("entrar").hidden = false;
+    document.getElementById("painel").hidden = true;
+    erro.textContent = e.message === "senha" ? "Senha incorreta." : "Não consegui baixar os dados. Confira a internet.";
+  }
+}
+document.getElementById("form").onsubmit = e => { e.preventDefault(); abrir(document.getElementById("senha").value); };
+if (localStorage.getItem("senha")) abrir(localStorage.getItem("senha"));
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
