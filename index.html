@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.json">
@@ -22,11 +22,14 @@
   label { color:var(--fraco); font-size:14px; display:flex; gap:8px; align-items:center; }
   #estado { min-height:1.4em; font-size:14px; color:var(--fraco); }
   #estado.erro { color:var(--vermelho); }
-  #faixa { position:fixed; top:0; left:0; right:0; height:30px; padding:0 8px; padding-top:env(safe-area-inset-top);
-           display:flex; align-items:center; gap:8px; background:#3a2a07; color:#fde68a; font-size:12px; z-index:2; }
-  #faixa span { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-  #faixa button { padding:2px 8px; font-size:12px; font-weight:500; background:transparent; color:#fde68a; border:1px solid #6b4e0e; border-radius:6px; }
-  #programa { position:fixed; top:calc(30px + env(safe-area-inset-top)); left:0; width:100%; height:calc(100% - 30px - env(safe-area-inset-top)); border:0; background:var(--fundo); }
+  html, body { overscroll-behavior:none; -webkit-tap-highlight-color:transparent; }
+  #faixa { position:fixed; top:0; left:0; right:0; height:calc(48px + env(safe-area-inset-top)); padding:env(safe-area-inset-top) 10px 0 14px;
+           display:flex; align-items:center; gap:8px; background:#020617; border-bottom:1px solid #1e293b; z-index:2; }
+  #faixa div { flex:1; min-width:0; display:flex; flex-direction:column; }
+  #faixa-aba { font-size:16px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #faixa-texto { font-size:11px; color:#fbbf24; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #faixa button { min-width:40px; min-height:36px; padding:0 10px; font-size:14px; font-weight:600; background:transparent; color:var(--fraco); border:1px solid var(--linha); border-radius:10px; }
+  #programa { position:fixed; top:calc(48px + env(safe-area-inset-top)); left:0; width:100%; height:calc(100% - 48px - env(safe-area-inset-top)); border:0; background:var(--fundo); }
   [hidden] { display:none!important; }
 </style>
 </head>
@@ -42,7 +45,7 @@
   </form>
 </section>
 <div id="faixa" hidden>
-  <span id="faixa-texto"></span>
+  <div><span id="faixa-aba">Plataforma Petrobras</span><span id="faixa-texto"></span></div>
   <button id="atualizar" aria-label="Baixar os dados mais novos">⟳</button>
   <button id="sair">Sair</button>
 </div>
@@ -79,7 +82,7 @@ async function carregarDados(senha) {
   try { celular.abrir_no_celular(texto, btoa(String.fromCharCode(...bits))); }
   catch (e) { throw new Error(String(e).includes("Senha incorreta") ? "senha" : String(e)); }
   const quando = JSON.parse(texto).gerado_em || "";
-  $("faixa-texto").textContent = `📱 Modo celular · dados de ${quando.slice(8, 10)}/${quando.slice(5, 7)} ${quando.slice(11, 16)} · o que mudar aqui não vai para o PC`;
+  $("faixa-texto").textContent = `Backup de ${quando.slice(8, 10)}/${quando.slice(5, 7)} ${quando.slice(11, 16)} · mudanças aqui não vão para o PC`;
 }
 
 let senhaAtual = "";
@@ -103,7 +106,21 @@ async function abrir(senha) {
   }
 }
 
-$("form").onsubmit = e => { e.preventDefault(); abrir($("senha").value); };
+// Guarda para usar sem internet tudo o que o programa baixou (na 1ª abertura parte chega antes do sw.js começar a guardar).
+async function guardarParaOffline() {
+  if (!("caches" in window)) return;
+  const urls = new Set([location.href.split("#")[0], new URL("web/index.html", location.href).href]);
+  for (const janela of [window, $("programa").contentWindow])
+    for (const e of janela.performance.getEntriesByType("resource")) urls.add(e.name.split("#")[0]);
+  const cache = await caches.open("programa-v2");   // o mesmo nome do sw.js
+  for (const u of urls) {
+    if (!u.startsWith("http") || await cache.match(u, {ignoreSearch: true})) continue;
+    try { const r = await fetch(u); if (r.ok) await cache.put(u, r); } catch (e) { /* sem rede agora: fica para a próxima */ }
+  }
+}
+$("programa").addEventListener("load", () => setTimeout(guardarParaOffline, 4000));
+
+$("form").onsubmit =e => { e.preventDefault(); abrir($("senha").value); };
 $("atualizar").onclick = async () => {
   $("faixa-texto").textContent = "Baixando os dados mais novos…";
   try { await carregarDados(senhaAtual); $("programa").contentWindow.location.reload(); }
