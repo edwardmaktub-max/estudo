@@ -151,3 +151,284 @@
 /* v2.39: botões flutuantes (🔥, ⏱, Gemini) só aparecem com o mouse em cima */
 .flutuante { opacity: 0; transition: opacity .2s; }
 .flutuante:hover, .flutuante:focus-within { opacity: 1; }
+
+/* v2.58: efeito vidro, discreto, só nas barras e botões. Cards e conteúdo não mudam. */
+body { background-image: radial-gradient(36rem 28rem at 0% 0%, rgba(234,179,8,.10), transparent 70%), radial-gradient(32rem 28rem at 0% 100%, rgba(59,130,246,.10), transparent 70%); }
+/* barras: fundo translúcido + desfoque + fio de luz na borda */
+aside.w-64, main > header, body > nav.fixed, #bar-jornal-global {
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+}
+aside.w-64 { background-color: rgba(255,255,255,.62) !important; border-right-color: rgba(15,23,42,.06) !important; }
+.dark aside.w-64 { background-color: rgba(2,6,23,.62) !important; border-right-color: rgba(255,255,255,.06) !important; }
+main > header { background-color: rgba(255,255,255,.65) !important; border-bottom-color: rgba(15,23,42,.06) !important; }
+.dark main > header { background-color: rgba(15,23,42,.6) !important; border-bottom-color: rgba(255,255,255,.06) !important; }
+body > nav.fixed { background-color: rgba(2,6,23,.7) !important; border-top-color: rgba(255,255,255,.08) !important; }
+/* botões com fundo próprio (não os do menu, que só pintam no hover): reflexo fino no topo */
+button[class^="bg-"], button[class*=" bg-"] { box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 1px 2px rgba(0,0,0,.12); }
+/* botões cinza no tema escuro: viram vidro de verdade (no claro ficavam desbotados) */
+.dark button[class^="bg-slate-"], .dark button[class*=" bg-slate-"], .dark button[class*="dark:bg-slate-"] {
+  --tw-bg-opacity: .55;
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  border-color: rgba(255,255,255,.12) !important;
+}
+/* item ativo do menu: vidro colorido */
+.dark .nav-btn[class*=" bg-"], .nav-btn[class*=" bg-"] { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 16px -6px rgba(0,0,0,.4); }
+
+/* v2.59: menu lateral encolhível (botão « no topo do menu) */
+aside.w-64 { transition: width .25s ease; overflow-x: hidden; }
+body.menu-recolhido aside.w-64 { width: 4.75rem; }
+.menu-recolhido aside h1, .menu-recolhido aside h1 + p, .menu-recolhido aside nav > div:not(.border-t) { display: none; }
+.menu-recolhido #btn-recolher { position: static; margin: 0 auto; }
+.menu-recolhido aside > div > div:first-child { padding: 1.25rem 0 .5rem; }
+.menu-recolhido aside button:not(#btn-recolher) { font-size: 0; gap: 0; justify-content: center; padding-left: 0; padding-right: 0; }
+.menu-recolhido aside button i { font-size: 1.05rem; width: auto; }
+.menu-recolhido aside button span, .menu-recolhido aside button div { display: none; }
+
+/* v2.59: cards de vidro (versão web do "liquid glass": translúcido + desfoque + fio de luz) */
+body > main { background-image: radial-gradient(50rem 35rem at 85% 0%, rgba(59,130,246,.13), transparent 60%), radial-gradient(45rem 35rem at 10% 55%, rgba(234,179,8,.08), transparent 60%), radial-gradient(40rem 30rem at 70% 100%, rgba(168,85,247,.11), transparent 60%); background-attachment: fixed; }
+/* cards neutros (cinza-escuro ou branco): viram vidro de verdade */
+main div[class*="rounded-3xl"]:is([class*="bg-slate-8"], [class*="bg-slate-9"], [class*="from-slate-8"], [class*="from-slate-9"], [class*="bg-white"]) {
+  background: rgba(15,23,42,.5) !important;
+  background-image: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,0) 40%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  border-color: rgba(255,255,255,.09) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 12px 32px -14px rgba(0,0,0,.55);
+}
+/* tema claro: card escuro sobre fundo claro precisa de mais corpo, senão vira cinza apagado */
+html:not(.dark) main div[class*="rounded-3xl"]:is([class*="bg-slate-8"], [class*="bg-slate-9"], [class*="from-slate-8"], [class*="from-slate-9"]) { background: rgba(15,23,42,.86) !important; }
+/* tema claro: os cards brancos ficam vidro claro (bg-white/5 é card escuro, fica de fora) */
+html:not(.dark) main div[class*="rounded-3xl"]:is([class^="bg-white "], [class*=" bg-white "]) {
+  background: rgba(255,255,255,.6) !important;
+  background-image: linear-gradient(160deg, rgba(255,255,255,.7), rgba(255,255,255,0) 45%) !important;
+  border-color: rgba(255,255,255,.85) !important;
+  box-shadow: inset 0 1px 0 #fff, 0 12px 32px -16px rgba(15,23,42,.25);
+}
+/* cards coloridos (degradês): mantêm a cor, ganham só o fio de luz */
+main div[class*="rounded-3xl"][class*="bg-gradient"]:not([class*="from-slate-8"]):not([class*="from-slate-9"]) { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 12px 32px -14px rgba(0,0,0,.5); }
+
+/* ===================================================================
+   v2.71 LAYOUT NOVO (html.novo; botão no fim do menu volta ao clássico)
+   Cores: index.html troca as paletas do Tailwind por estas variáveis.
+   Petróleo escuro + verde Petrobras (ação) + amarelo (destaque/alerta).
+   .claro = tema claro de verdade: os tons se invertem, o neutro tem papéis
+   próprios (800 = cartão branco, 900 = fundo, 950 = menu).
+   =================================================================== */
+html.novo {
+  --n-50: 241 246 247; --n-100: 226 236 238; --n-200: 197 214 218; --n-300: 157 182 188; --n-400: 111 142 150; --n-500: 79 110 119; --n-600: 58 86 94; --n-700: 42 67 74; --n-800: 28 49 56; --n-900: 18 36 42; --n-950: 10 24 29;
+  --p-50: 236 249 251; --p-100: 208 240 245; --p-200: 164 225 235; --p-300: 107 203 219; --p-400: 54 174 196; --p-500: 26 146 169; --p-600: 18 117 138; --p-700: 18 94 112; --p-800: 20 77 91; --p-900: 20 64 76; --p-950: 8 41 51;
+  --g-50: 234 251 241; --g-100: 205 245 221; --g-200: 157 235 191; --g-300: 99 218 155; --g-400: 46 194 119; --g-500: 16 166 94; --g-600: 0 133 66; --g-700: 3 107 55; --g-800: 7 85 47; --g-900: 8 70 40; --g-950: 2 39 21;
+  --r-50: 254 242 242; --r-100: 254 226 226; --r-200: 254 202 202; --r-300: 252 165 165; --r-400: 248 113 113; --r-500: 239 68 68; --r-600: 220 38 38; --r-700: 185 28 28; --r-800: 153 27 27; --r-900: 127 29 29; --r-950: 69 10 10;
+  --o-50: 255 247 237; --o-100: 255 237 213; --o-200: 254 215 170; --o-300: 253 186 116; --o-400: 251 146 60; --o-500: 249 115 22; --o-600: 234 88 12; --o-700: 194 65 12; --o-800: 154 52 18; --o-900: 124 45 18; --o-950: 67 20 7;
+  --acx-50: var(--ac-50); --acx-100: var(--ac-100); --acx-200: var(--ac-200); --acx-300: var(--ac-300); --acx-400: var(--ac-400); --acx-500: var(--ac-500); --acx-600: var(--ac-600); --acx-700: var(--ac-700); --acx-800: var(--ac-800); --acx-900: var(--ac-900); --acx-950: var(--ac-950);
+  --amx-50: var(--am-50); --amx-100: var(--am-100); --amx-200: var(--am-200); --amx-300: var(--am-300); --amx-400: var(--am-400); --amx-500: var(--am-500); --amx-600: var(--am-600); --amx-700: var(--am-700); --amx-800: var(--am-800); --amx-900: var(--am-900); --amx-950: var(--am-950);
+  --branco: 255 255 255; --preto: 0 0 0;
+}
+html.novo.claro {
+  --n-50: 13 30 35; --n-100: 23 43 49; --n-200: 38 60 67; --n-300: 62 85 92; --n-400: 90 113 120; --n-500: 127 149 155; --n-600: 175 192 197; --n-700: 213 224 227; --n-800: 255 255 255; --n-900: 237 242 243; --n-950: 249 251 251;
+  --p-50: 8 41 51; --p-100: 20 64 76; --p-200: 20 77 91; --p-300: 18 94 112; --p-400: 18 117 138; --p-500: 26 146 169; --p-600: 54 174 196; --p-700: 107 203 219; --p-800: 164 225 235; --p-900: 208 240 245; --p-950: 236 249 251;
+  --g-50: 2 39 21; --g-100: 8 70 40; --g-200: 7 85 47; --g-300: 3 107 55; --g-400: 0 133 66; --g-500: 16 166 94; --g-600: 46 194 119; --g-700: 99 218 155; --g-800: 157 235 191; --g-900: 205 245 221; --g-950: 234 251 241;
+  --r-50: 69 10 10; --r-100: 127 29 29; --r-200: 153 27 27; --r-300: 185 28 28; --r-400: 220 38 38; --r-500: 239 68 68; --r-600: 248 113 113; --r-700: 252 165 165; --r-800: 254 202 202; --r-900: 254 226 226; --r-950: 254 242 242;
+  --o-50: 67 20 7; --o-100: 124 45 18; --o-200: 154 52 18; --o-300: 194 65 12; --o-400: 234 88 12; --o-500: 249 115 22; --o-600: 251 146 60; --o-700: 253 186 116; --o-800: 254 215 170; --o-900: 255 237 213; --o-950: 255 247 237;
+  --acx-50: var(--ac-950); --acx-100: var(--ac-900); --acx-200: var(--ac-800); --acx-300: var(--ac-700); --acx-400: var(--ac-600); --acx-500: var(--ac-500); --acx-600: var(--ac-400); --acx-700: var(--ac-300); --acx-800: var(--ac-200); --acx-900: var(--ac-100); --acx-950: var(--ac-50);
+  --amx-50: var(--am-950); --amx-100: var(--am-900); --amx-200: var(--am-800); --amx-300: var(--am-700); --amx-400: var(--am-600); --amx-500: var(--am-500); --amx-600: var(--am-400); --amx-700: var(--am-300); --amx-800: var(--am-200); --amx-900: var(--am-100); --amx-950: var(--am-50);
+  --branco: 18 36 42; --preto: 255 255 255;
+}
+/* sem os brilhos de fundo e sem vidro: cartões chapados, um tom acima do fundo */
+html.novo body, html.novo body > main { background-image: none; }
+html.novo aside.w-64 { background-color: rgb(var(--n-950)) !important; border-right-color: rgb(var(--n-800)) !important; }
+html.novo main > header { background-color: rgb(var(--n-900) / .9) !important; border-bottom-color: rgb(var(--n-800)) !important; }
+html.novo main div[class*="rounded-3xl"]:is([class*="bg-slate-8"], [class*="bg-slate-9"], [class*="from-slate-8"], [class*="from-slate-9"], [class*="bg-white"]) {
+  background: rgb(var(--n-800) / .6) !important; background-image: none !important;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border-color: rgb(var(--n-700) / .6) !important; box-shadow: none;
+}
+html.novo.claro main div[class*="rounded-3xl"]:is([class*="bg-slate-8"], [class*="bg-slate-9"], [class*="from-slate-8"], [class*="from-slate-9"], [class*="bg-white"]) { background: rgb(var(--n-800)) !important; }
+html.novo main div[class*="rounded-3xl"][class*="bg-gradient"] { box-shadow: none; }
+html.novo button[class^="bg-"], html.novo button[class*=" bg-"] { box-shadow: none; }
+html.novo button[class*="bg-slate-"] { -webkit-backdrop-filter: none; backdrop-filter: none; border-color: rgb(var(--n-700)) !important; }
+html.novo .nav-btn[class*=" bg-"] { box-shadow: none; }
+html.novo [class*="shadow-[0_0"] { box-shadow: none !important; }
+/* menos gritaria: sem MAIÚSCULAS espaçadas, rótulos pequenos legíveis, sem ícones gigantes de enfeite */
+html.novo .uppercase { text-transform: none; letter-spacing: normal; }
+html.novo .text-\[10px\], html.novo .text-\[9px\] { font-size: 11.5px; }
+html.novo .text-9xl { display: none; }
+html.novo #aba-dashboard .animate-pulse { animation: none; }
+html.novo #bar-jornal-global, html.novo #status-sync { display: none; }
+/* texto escuro sobre botão colorido: no claro o tom 950 vira claro, então fixa a tinta escura */
+html.novo.claro :is([class*="bg-yellow-"], [class*="bg-amber-"], [class*="bg-emerald-4"], [class*="bg-emerald-5"], [class*="bg-green-4"], [class*="bg-green-5"]):is(.text-slate-950, .text-slate-900, .text-black) { color: rgb(18 36 42); }
+html.novo.claro ::-webkit-scrollbar-thumb { background: #AFC0C5; }
+/* textos: o layout novo e o clássico convivem no HTML */
+html.novo .so-classico, html:not(.novo) .so-novo { display: none !important; }
+/* Visão Geral curta: só a missão (com o edital) e a semana; o resto abre no botão do fim */
+html.novo:not(.painel-completo) #aba-dashboard > [data-card]:not([data-card="missao-ia"]):not([data-card="meta"]) { display: none; }
+/* menu: o grupo "Jogo" fica recolhido até clicar no título */
+html.novo body:not(.menu-recolhido) aside nav:not(.jogo-aberto) .grupo-jogo { display: none !important; }
+/* a ação principal da Visão Geral é verde (a mesma cor do "Estudar agora") */
+html.novo #painel-comando-ia button.bg-indigo-600 { background-color: rgb(var(--g-600)); }
+html.novo #painel-comando-ia button.bg-indigo-600:hover { background-color: rgb(var(--g-500)); }
+/* cores fixas (não passam pelas paletas): o fundo da área central e os amarelos de texto */
+html.novo.dark body > main { background-color: rgb(var(--n-900)); }
+html.novo.claro .text-\[\#fbbf24\], html.novo.claro .text-\[\#fcd34d\] { color: rgb(var(--am-700)); }
+
+/* ===================================================================
+   v2.72–v2.74 VIDRO LÍQUIDO E FUNDO ANIMADO — só no layout novo, tema escuro.
+   Tudo ajustável em "Personalizar layout" (layout.js grava em aparencia e põe aqui):
+     data-vidro  = nenhum | barras | fosco | liquido (padrão) | colorido
+     data-fundo  = petrobras (padrão) | oceano | por-do-sol | aurora | neon | floresta | lavanda | fogo | noite | menta | prisma | grafite | personalizado | liso
+     data-mov    = flutuar | girar | pulsar | ondas  ·  --vidro-sat, --vidro-sombra, --fundo-escala (v2.77)
+     data-anim   = parada | lenta | normal | rapida     (--fundo-vel = multiplicador da duração)
+     --vidro-opac (0–.6) · --vidro-blur (px) · --vidro-borda (0–.6) · --fundo-forca (0–1)
+   Fundo: body::before/::after fixos, só transform (animação na placa de vídeo); o vidro desfoca o que passa atrás.
+   =================================================================== */
+html.novo { --f1: 0 133 66; --f2: 26 146 169; --f3: 253 200 47; --f4: 26 146 169;
+  --vidro-cor: 255 255 255; --vidro-cor-borda: 255 255 255; }
+html.novo[data-fundo="oceano"]     { --f1: 14 116 144; --f2: 37 99 235;  --f3: 6 182 212;   --f4: 30 64 175; }
+html.novo[data-fundo="por-do-sol"] { --f1: 234 88 12;  --f2: 190 24 93;  --f3: 250 204 21;  --f4: 124 58 237; }
+html.novo[data-fundo="aurora"]     { --f1: 16 185 129; --f2: 139 92 246; --f3: 34 211 238;  --f4: 236 72 153; }
+/* v2.77: mais fundos ("personalizado" recebe --f1..--f4 inline do layout.js) */
+html.novo[data-fundo="neon"]     { --f1: 236 72 153; --f2: 34 211 238;  --f3: 168 85 247;  --f4: 59 130 246; }
+html.novo[data-fundo="floresta"] { --f1: 22 163 74;  --f2: 13 148 136;  --f3: 163 230 53;  --f4: 21 128 61; }
+html.novo[data-fundo="lavanda"]  { --f1: 167 139 250; --f2: 244 114 182; --f3: 96 165 250; --f4: 192 132 252; }
+html.novo[data-fundo="fogo"]     { --f1: 220 38 38;  --f2: 249 115 22;  --f3: 250 204 21;  --f4: 190 24 93; }
+html.novo[data-fundo="noite"]    { --f1: 37 99 235;  --f2: 109 40 217;  --f3: 14 116 144;  --f4: 67 56 202; }
+html.novo[data-fundo="menta"]    { --f1: 45 212 191; --f2: 16 185 129;  --f3: 125 211 252; --f4: 52 211 153; }
+html.novo[data-fundo="prisma"]   { --f1: 239 68 68;  --f2: 34 197 94;   --f3: 59 130 246;  --f4: 234 179 8; }
+html.novo[data-fundo="grafite"]  { --f1: 100 116 139; --f2: 71 85 105;  --f3: 148 163 184; --f4: 51 65 85; }
+
+html.novo:not(.claro) body { background-color: rgb(10 24 29) !important; background-image: none !important; }
+html.novo.claro body { background-color: rgb(212 223 229) !important; background-image: none !important; }
+html.novo.claro { --fundo-alfa: .8; }
+html.novo:not([data-fundo="liso"]) body::before, html.novo:not([data-fundo="liso"]) body::after {
+  content: ""; position: fixed; inset: -25%; z-index: -1; pointer-events: none; will-change: transform; }
+html.novo body::before {
+  background: radial-gradient(38rem 30rem at 30% 30%, rgb(var(--f1) / calc(.85 * var(--fundo-forca, 1) * var(--fundo-alfa, 1))), transparent 65%),
+              radial-gradient(34rem 28rem at 75% 25%, rgb(var(--f2) / calc(.85 * var(--fundo-forca, 1) * var(--fundo-alfa, 1))), transparent 65%);
+  animation: fundo-vivo-a calc(34s * var(--fundo-vel, 1)) ease-in-out infinite alternate; }
+html.novo body::after {
+  background: radial-gradient(36rem 30rem at 55% 75%, rgb(var(--f3) / calc(.5 * var(--fundo-forca, 1) * var(--fundo-alfa, 1))), transparent 65%),
+              radial-gradient(26rem 22rem at 25% 80%, rgb(var(--f4) / calc(.45 * var(--fundo-forca, 1) * var(--fundo-alfa, 1))), transparent 65%);
+  animation: fundo-vivo-b calc(46s * var(--fundo-vel, 1)) ease-in-out infinite alternate; }
+html.novo[data-anim="parada"] body::before, html.novo[data-anim="parada"] body::after { animation: none; }
+@keyframes fundo-vivo-a { 0% { transform: translate(0, 0) rotate(0deg) scale(calc(1 * var(--fundo-escala, 1))); } 50% { transform: translate(7%, -5%) rotate(10deg) scale(calc(1.1 * var(--fundo-escala, 1))); } 100% { transform: translate(-6%, 6%) rotate(-8deg) scale(calc(1.05 * var(--fundo-escala, 1))); } }
+@keyframes fundo-vivo-b { 0% { transform: translate(0, 0) rotate(0deg) scale(calc(1.05 * var(--fundo-escala, 1))); } 50% { transform: translate(-8%, -6%) rotate(-12deg) scale(calc(1 * var(--fundo-escala, 1))); } 100% { transform: translate(6%, 4%) rotate(6deg) scale(calc(1.12 * var(--fundo-escala, 1))); } }
+/* v2.77: outros movimentos (todos só com transform, leves para a placa de vídeo) */
+html.novo[data-mov="girar"] body::before { animation: fundo-girar calc(60s * var(--fundo-vel, 1)) linear infinite; }
+html.novo[data-mov="girar"] body::after { animation: fundo-girar calc(80s * var(--fundo-vel, 1)) linear infinite reverse; }
+html.novo[data-mov="pulsar"] body::before { animation: fundo-pulsar calc(14s * var(--fundo-vel, 1)) ease-in-out infinite alternate; }
+html.novo[data-mov="pulsar"] body::after { animation: fundo-pulsar calc(19s * var(--fundo-vel, 1)) ease-in-out infinite alternate-reverse; }
+html.novo[data-mov="ondas"] body::before { animation: fundo-ondas calc(26s * var(--fundo-vel, 1)) ease-in-out infinite alternate; }
+html.novo[data-mov="ondas"] body::after { animation: fundo-ondas calc(34s * var(--fundo-vel, 1)) ease-in-out infinite alternate-reverse; }
+html.novo[data-anim="parada"][data-mov] body::before, html.novo[data-anim="parada"][data-mov] body::after { animation: none; }
+@keyframes fundo-girar { from { transform: rotate(0deg) scale(var(--fundo-escala, 1)); } to { transform: rotate(360deg) scale(var(--fundo-escala, 1)); } }
+@keyframes fundo-pulsar { 0% { transform: scale(calc(.8 * var(--fundo-escala, 1))); } 100% { transform: translate(3%, -3%) scale(calc(1.25 * var(--fundo-escala, 1))); } }
+@keyframes fundo-ondas { 0% { transform: translate(-12%, 0) scale(var(--fundo-escala, 1)); } 25% { transform: translate(-4%, 5%) scale(var(--fundo-escala, 1)); } 50% { transform: translate(4%, -5%) scale(var(--fundo-escala, 1)); } 75% { transform: translate(10%, 4%) scale(var(--fundo-escala, 1)); } 100% { transform: translate(14%, -2%) scale(var(--fundo-escala, 1)); } }
+
+/* vidro: só quando o estilo não é "nenhum" (aí a tela volta a ser lisa, como na v2.71) */
+html.novo:not(.claro):not([data-vidro="nenhum"]).dark body > main { background: transparent !important; }
+html.novo:not(.claro):not([data-vidro="nenhum"]) aside.w-64, html.novo:not(.claro):not([data-vidro="nenhum"]) body > main > header {
+  background-color: rgb(10 24 29 / calc(var(--vidro-opac, .03) + .22)) !important; border-color: rgb(255 255 255 / calc(var(--vidro-borda, .28) * .65)) !important;
+  -webkit-backdrop-filter: blur(calc(var(--vidro-blur, 8px) + 6px)) saturate(200%) !important; backdrop-filter: blur(calc(var(--vidro-blur, 8px) + 6px)) saturate(200%) !important; }
+html.novo:not(.claro):not([data-vidro="nenhum"]) main div[class*="rounded-3xl"]:is([class*="bg-slate-8"], [class*="bg-slate-9"], [class*="from-slate-8"], [class*="from-slate-9"], [class*="bg-white"], [class*="from-indigo-9"]) {
+  background-color: rgb(var(--vidro-cor) / var(--vidro-opac, .03)) !important;
+  background-image: linear-gradient(115deg, rgb(255 255 255 / calc(var(--vidro-borda, .28) * .8)) 0%, rgba(255,255,255,0) 22%, rgba(255,255,255,0) 70%, rgb(255 255 255 / calc(var(--vidro-borda, .28) * .35)) 100%) !important;
+  -webkit-backdrop-filter: blur(var(--vidro-blur, 28px)) saturate(var(--vidro-sat, 180%)) !important; backdrop-filter: blur(var(--vidro-blur, 28px)) saturate(var(--vidro-sat, 180%)) !important;
+  border: 1px solid rgb(var(--vidro-cor-borda) / var(--vidro-borda, .24)) !important; border-radius: 1rem;
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / calc(var(--vidro-borda, .24) * 1.8)), inset 0 0 24px rgba(255,255,255,.05),
+              0 2px 6px rgb(0 0 0 / calc(var(--vidro-sombra, .6) * .2)), 0 28px 60px -16px rgb(0 0 0 / calc(var(--vidro-sombra, .6) * .9)) !important;
+}
+/* vivacidade: título e números ganham um leve relevo para destacar sobre as cores que passam atrás */
+html.novo:not([data-vidro="nenhum"]):not([data-vidro="barras"]) main div[class*="rounded-3xl"] :is(h2, h3, .text-2xl, .text-3xl, .text-4xl, .text-5xl, .text-6xl) { text-shadow: 0 1px 12px rgb(0 0 0 / .18); }
+html.novo:not(.claro):not([data-vidro="nenhum"]) main .rounded-2xl[class*="bg-slate-950"] { background-color: rgba(255,255,255,.05) !important; border-color: rgba(255,255,255,.14) !important; }
+/* fosco: reflexo suave de cima, cantos normais */
+html.novo[data-vidro="fosco"]:not(.claro) main div[class*="rounded-3xl"][class] { border-radius: 1.5rem; border-width: 1px !important;
+  background-image: linear-gradient(160deg, rgb(255 255 255 / calc(var(--vidro-borda, .14) * .8)), rgba(255,255,255,0) 45%) !important; }
+/* colorido: vidro azul-petróleo; a missão em vidro verde */
+html.novo[data-vidro="colorido"] { --vidro-cor: 20 77 91; --vidro-cor-borda: 107 203 219; }
+html.novo[data-vidro="colorido"]:not(.claro) main #painel-comando-ia > div.rounded-3xl:first-child { background-color: rgb(0 133 66 / calc(var(--vidro-opac, .3) * .8)) !important; border-color: rgb(99 218 155 / .4) !important; }
+/* só nas barras: os cartões ficam lisos e quase opacos */
+html.novo[data-vidro="barras"]:not(.claro) main div[class*="rounded-3xl"][class] { background: rgb(18 36 42 / .92) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border: 1px solid rgb(var(--n-700) / .6) !important; box-shadow: none !important; border-radius: 1.5rem; }
+/* v2.73: rótulos cinza pequenos sobre o vidro ficavam apagados (ex.: "Ritmo Atual" sobre a mancha amarela) */
+html.novo:not(.claro) main :is(.text-slate-500, .text-slate-600) { color: rgb(var(--n-300)); }
+
+/* v2.76: janelas por cima (modais, boletim, check-in, IA, flashcards em tela cheia) também de vidro.
+   O fundo escuro da janela perde o desfoque: backdrop-filter aninhado faria o painel desfocar só o fundo escuro,
+   não a tela atrás. Então: véu leve sem blur + painel de vidro com blur forte (opacidade maior que os cards, para ler). */
+html.novo:not(.claro):not([data-vidro="nenhum"]):not([data-vidro="barras"]) .fixed.inset-0:is(.items-center, .items-start):not([class*="bg-gradient"]):not(#overlay-ignicao) {
+  background-color: rgb(4 12 16 / .3) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.novo:not(.claro):not([data-vidro="nenhum"]):not([data-vidro="barras"]) .fixed.inset-0:is(.items-center, .items-start):not([class*="bg-gradient"]):not(#overlay-ignicao) > div:is([class*="bg-slate-"], [class*="bg-white"], [class*="from-slate-"]) {
+  background-color: rgb(var(--vidro-cor-modal, 8 22 27) / calc(var(--vidro-opac, .03) + .5)) !important;
+  background-image: linear-gradient(115deg, rgb(255 255 255 / calc(var(--vidro-borda, .28) * .5)) 0%, rgba(255,255,255,0) 25%) !important;
+  -webkit-backdrop-filter: blur(calc(var(--vidro-blur, 28px) + 12px)) saturate(var(--vidro-sat, 180%)) !important; backdrop-filter: blur(calc(var(--vidro-blur, 28px) + 12px)) saturate(var(--vidro-sat, 180%)) !important;
+  border: 1px solid rgb(var(--vidro-cor-borda) / var(--vidro-borda, .24)) !important;
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / calc(var(--vidro-borda, .24) * 1.8)), 0 2px 8px rgb(0 0 0 / .15), 0 30px 80px rgb(0 0 0 / calc(var(--vidro-sombra, .6) * .75)) !important; }
+/* caixinhas escuras dentro da janela (ex.: "Nota de ontem") ficam vidro mais fino em vez de blocos chapados */
+html.novo:not(.claro):not([data-vidro="nenhum"]):not([data-vidro="barras"]) .fixed.inset-0:is(.items-center, .items-start) > div [class*="rounded"]:is([class*="bg-slate-8"], [class*="bg-slate-9"]):not(button):not(input):not(select):not(textarea) {
+  background-color: rgb(255 255 255 / .05) !important; border-color: rgb(255 255 255 / .12) !important; }
+/* flashcards em tela cheia: a própria tela é o vidro (não há painel dentro) */
+html.novo:not(.claro):not([data-vidro="nenhum"]):not([data-vidro="barras"]) .fixed.inset-0.z-\[260\].items-center:not([class*="bg-gradient"]):not(#overlay-ignicao) {
+  background-color: rgb(6 16 20 / calc(var(--vidro-opac, .03) + .55)) !important;
+  -webkit-backdrop-filter: blur(calc(var(--vidro-blur, 8px) + 20px)) saturate(170%) !important; backdrop-filter: blur(calc(var(--vidro-blur, 8px) + 20px)) saturate(170%) !important; }
+html.novo[data-vidro="colorido"] { --vidro-cor-modal: 14 52 62; }
+
+/* ===================================================================
+   v2.77 TEMA CLARO DE VIDRO: em vez do branco chapado, base azul-acinzentada com manchas pastel
+   (mesmo fundo/movimento escolhido, cores a 50%) e cartões de vidro branco leitoso.
+   =================================================================== */
+html.novo.claro:not([data-vidro="nenhum"]) body > main { background: transparent !important; }
+html.novo.claro:not([data-vidro="nenhum"]) aside.w-64, html.novo.claro:not([data-vidro="nenhum"]) body > main > header {
+  background-color: rgb(255 255 255 / calc(var(--vidro-opac, .06) + .38)) !important; border-color: rgb(255 255 255 / .7) !important;
+  -webkit-backdrop-filter: blur(calc(var(--vidro-blur, 28px) + 6px)) saturate(var(--vidro-sat, 180%)) !important; backdrop-filter: blur(calc(var(--vidro-blur, 28px) + 6px)) saturate(var(--vidro-sat, 180%)) !important; }
+html.novo.claro:not([data-vidro="nenhum"]):not([data-vidro="barras"]) main div[class*="rounded-3xl"]:is([class*="bg-slate-8"], [class*="bg-slate-9"], [class*="from-slate-8"], [class*="from-slate-9"], [class*="bg-white"], [class*="from-indigo-9"]) {
+  background-color: rgb(255 255 255 / calc(var(--vidro-opac, .06) + .3)) !important;
+  background-image: linear-gradient(160deg, rgb(255 255 255 / .55) 0%, rgba(255,255,255,0) 40%) !important;
+  -webkit-backdrop-filter: blur(var(--vidro-blur, 28px)) saturate(var(--vidro-sat, 180%)) !important; backdrop-filter: blur(var(--vidro-blur, 28px)) saturate(var(--vidro-sat, 180%)) !important;
+  border: 1px solid rgb(255 255 255 / calc(var(--vidro-borda, .24) + .45)) !important; border-radius: 1rem;
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / .9), 0 2px 6px rgb(20 50 60 / calc(var(--vidro-sombra, .6) * .08)), 0 28px 60px -18px rgb(20 50 60 / calc(var(--vidro-sombra, .6) * .35)) !important; }
+html.novo.claro:not([data-vidro="nenhum"]) main .rounded-2xl[class*="bg-slate-950"] { background-color: rgb(255 255 255 / .4) !important; border-color: rgb(255 255 255 / .7) !important; }
+html.novo.claro[data-vidro="barras"] main div[class*="rounded-3xl"][class] { background: rgb(255 255 255 / .9) !important; border: 1px solid rgb(var(--n-700)) !important; box-shadow: none !important; }
+/* janelas por cima, no claro: véu claro + painel de vidro leitoso */
+html.novo.claro:not([data-vidro="nenhum"]):not([data-vidro="barras"]) .fixed.inset-0:is(.items-center, .items-start):not([class*="bg-gradient"]):not(#overlay-ignicao) {
+  background-color: rgb(200 214 220 / .3) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.novo.claro:not([data-vidro="nenhum"]):not([data-vidro="barras"]) .fixed.inset-0:is(.items-center, .items-start):not([class*="bg-gradient"]):not(#overlay-ignicao) > div:is([class*="bg-slate-"], [class*="bg-white"], [class*="from-slate-"]) {
+  background-color: rgb(255 255 255 / calc(var(--vidro-opac, .06) + .6)) !important; background-image: none !important;
+  -webkit-backdrop-filter: blur(calc(var(--vidro-blur, 28px) + 12px)) saturate(var(--vidro-sat, 180%)) !important; backdrop-filter: blur(calc(var(--vidro-blur, 28px) + 12px)) saturate(var(--vidro-sat, 180%)) !important;
+  border: 1px solid rgb(255 255 255 / .8) !important; box-shadow: inset 0 1px 0 0 #fff, 0 30px 80px rgb(20 50 60 / .25) !important; }
+html.novo.claro:not([data-vidro="nenhum"]):not([data-vidro="barras"]) .fixed.inset-0.z-\[260\].items-center:not([class*="bg-gradient"]):not(#overlay-ignicao) {
+  background-color: rgb(236 242 245 / .6) !important;
+  -webkit-backdrop-filter: blur(calc(var(--vidro-blur, 28px) + 20px)) saturate(var(--vidro-sat, 180%)) !important; backdrop-filter: blur(calc(var(--vidro-blur, 28px) + 20px)) saturate(var(--vidro-sat, 180%)) !important; }
+
+/* ===== v2.94 UNSLOP (polir, mantendo o vidro) — só no layout novo =====
+   Tipografia: pesos 500/600, sem caixa alta nem espaçamento aberto, números alinhados.
+   Cor: sem brilhos, sombras coloridas nem degradês de matiz (barras e botões ficam em um tom só).
+   Detalhes: cantos por tamanho (controle 10, bloco 12, cartão 16). Movimento: nada que pulse, nada de transition-all. */
+html.novo { font-variant-numeric: tabular-nums; }
+html.novo .font-black, html.novo .font-extrabold, html.novo .font-bold { font-weight: 600; }
+html.novo .tracking-wide, html.novo .tracking-wider, html.novo .tracking-widest { letter-spacing: .01em; }
+html.novo [class*="shadow-[0_0"], html.novo [class*="shadow-yellow"], html.novo [class*="shadow-amber"], html.novo [class*="shadow-red"],
+html.novo [class*="shadow-emerald"], html.novo [class*="shadow-green"], html.novo [class*="shadow-blue"], html.novo [class*="shadow-indigo"],
+html.novo [class*="shadow-purple"], html.novo [class*="shadow-sky"], html.novo [class*="shadow-orange"], html.novo [class*="shadow-cyan"] { box-shadow: none; }
+html.novo [class*="drop-shadow"] { filter: none; }
+/* barras de progresso e botões: um tom só, em vez de amarelo→laranja ou azul→roxo */
+html.novo .h-full[class*="bg-gradient-to"] { background-image: none; background-color: rgb(var(--ac-500)); }
+html.novo button[class*="bg-gradient-to"] { background-image: none; background-color: rgb(var(--ac-600)); }
+html.novo button[class*="bg-gradient-to"]:hover { background-color: rgb(var(--ac-500)); }
+/* cartões tingidos de azul/amarelo/verde viram a superfície neutra */
+html.novo [class*="from-blue-9"], html.novo [class*="from-yellow-500/10"] { background-image: none; background-color: rgb(var(--n-800) / .5); }
+/* cantos: Tailwind 3xl/2xl/xl viram 16/12/10 (o vidro já usa 16) */
+html.novo .rounded-3xl { border-radius: 1rem; }
+html.novo .rounded-2xl { border-radius: .75rem; }
+html.novo .rounded-xl { border-radius: .625rem; }
+/* movimento */
+html.novo .animate-pulse, html.novo .animate-ping, html.novo .animate-bounce { animation: none; }
+html.novo .transition-all { transition-property: color, background-color, border-color, opacity, transform; }
+html.novo [class*="hover:scale"]:hover, html.novo [class*="hover:-translate"]:hover { transform: none; }
+
+/* Tela aberta em janela (nucleo.js, Modulos.janela): a section continua com .hidden porque a aba ativa é a de baixo */
+#mod-janela .aba-conteudo { display: block !important; }
+#mod-janela .aba-conteudo > div:first-child:has(+ [id^="mod-"]) { display: none; }   /* o título já está na barra da janela */
+#mod-janela.minimizada [data-corpo] { display: none; }
+#mod-janela { background-color: rgb(var(--n-900, 2 6 23)) !important; }   /* opaca: o vidro dos cartões deixaria ler a tela de baixo */
