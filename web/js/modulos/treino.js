@@ -14,6 +14,8 @@
   async function render(alvo) {
     const filtro = M.cache.filtroMateria; if (filtro) { M.cache.filtroMateria = ""; T.materia = filtro; T.tela = "inicio"; }
     if (M.cache.treinoAssunto !== undefined) { T.assunto = M.cache.treinoAssunto; M.cache.treinoAssunto = undefined; T.tela = "inicio"; }
+    const caderno = M.cache.cadernoQC;   // v3.4: PDF de caderno que acabou de ser salvo → conferência pronta
+    if (caderno) { M.cache.cadernoQC = undefined; Object.assign(T, { tela: "importar", materia: caderno.materia, assunto: caderno.assunto, previa: caderno.questoes }); return importar(alvo, true); }
     const direto = M.cache.treinoDireto;   // v2.11: "Fazer agora" depois de concluir uma aula → já começa o quiz
     if (direto) {
       M.cache.treinoDireto = undefined;
@@ -32,6 +34,7 @@
     const totalQ = resumo.reduce((s, r) => s + r.questoes, 0);
     alvo.innerHTML = `
       <div class="grid md:grid-cols-3 gap-6">
+        <div class="${card} md:col-span-3 !border-sky-500/40" id="tr-qc"><p class="text-sm text-slate-500">Carregando o QConcursos…</p></div>
         <div class="${card} md:col-span-2">
           <h3 class="text-xl font-black text-white mb-1">Resolva como no dia da prova</h3>
           <p class="text-sm text-slate-400 mb-4">${totalQ} questões no seu banco.</p>
@@ -68,6 +71,7 @@
         </div>
       </div>`;
     const q = (s) => alvo.querySelector(s);
+    if (window.PonteQC) PonteQC.painel(q("#tr-qc"));   // v2.84: carrega sem segurar o resto da aba
     q("#tr-comecar").onclick = async () => {
       T.materia = q("#tr-mat").value; T.assunto = q("#tr-ass").value.trim(); T.modo = q("#tr-modo").value; T.qtd = Number(q("#tr-qtd").value) || 20; T.formato = q("#tr-formato").value;
       T.fila = await P.sortearQuestoes(T.materia, T.assunto, T.modo, T.qtd, T.formato);
@@ -111,12 +115,13 @@
       l === r.gabarito ? "bg-emerald-900/40 border-emerald-500" : l === r.marcada ? "bg-red-900/40 border-red-500" : "bg-slate-800/30 border-slate-800 opacity-60";
     alvo.innerHTML = `<div class="${card} max-w-4xl mx-auto">
       <div class="flex justify-between text-xs text-slate-500 mb-3"><span>${esc(qst.materia || "")}${qst.assunto ? " · " + esc(qst.assunto) : ""}</span><span>Questão ${T.pos + 1} de ${T.fila.length} · ${T.acertos} acertos</span></div>
-      ${qst.fonte ? `<div class="text-[11px] text-slate-500 mb-2">${esc(qst.fonte)}</div>` : ""}
+      ${qst.fonte || qst.pdf_ref || qst.prova ? `<div class="text-[11px] text-slate-500 mb-2 flex flex-wrap gap-3 items-center"><span>${esc(qst.fonte || "")}</span>${window.Pdfs ? Pdfs.botaoQuestao(qst) : ""}</div>` : ""}
       ${(() => { const [ctx, item] = qst.enunciado.includes("\n\n▶ ") ? qst.enunciado.split("\n\n▶ ") : ["", qst.enunciado];   // item de prova oficial: texto-base à parte
         return (ctx ? `<details ${ctx.length < 900 ? "open" : ""} class="mb-4 p-4 rounded-2xl bg-slate-800/50 border border-slate-700"><summary class="text-xs font-bold text-slate-400 cursor-pointer">Texto-base / comando</summary><div class="mt-2 text-slate-300 text-sm leading-relaxed whitespace-pre-line">${esc(ctx)}</div></details>` : "")
           + `<div class="text-white text-lg leading-relaxed whitespace-pre-line">${qst.numero ? `<b class="text-yellow-400 mr-2">${qst.numero}</b>` : ""}${esc(item)}</div>`; })()}
       <div class="space-y-2 mt-5">${qst.alternativas.map((a) => `<button data-letra="${a.letra}" ${r ? "disabled" : ""} class="w-full text-left flex gap-3 p-3 rounded-xl border ${corAlt(a.letra)} text-slate-100">
         <span class="font-black w-6">${a.letra}</span><span class="flex-1">${esc(a.texto)}</span></button>`).join("")}</div>
+      ${r ? "" : `<button data-letra="NS" class="mt-2 w-full p-3 rounded-xl border border-dashed border-slate-600 text-slate-400 hover:text-white hover:bg-slate-800">Não sei <span class="text-xs opacity-70">(vale 0 na nota Cebraspe e volta como revisão)</span></button>`}
       <div id="tr-pede-gab"></div>
       ${r ? `<div class="mt-5 p-4 rounded-2xl ${r.correta ? "bg-emerald-900/30 text-emerald-200" : "bg-red-900/30 text-red-200"} font-bold">${r.correta ? "✅ Acertou!" : `❌ Errou. Gabarito: ${esc(r.gabarito)}`}${r.flashcard ? '<span class="block text-xs font-normal text-red-200/80 mt-1">🃏 Virou flashcard: aparece nas revisões de hoje.</span>' : ""}</div>
         ${qst.comentario ? `<div class="mt-3 p-4 rounded-2xl bg-slate-800/70 border border-slate-700 text-slate-200 text-sm leading-relaxed"><b class="text-yellow-400">Comentário:</b> ${esc(qst.comentario)}</div>` : ""}
@@ -132,6 +137,7 @@
     if (q("#tr-anotar")) q("#tr-anotar").onclick = () => anotarErro(qst, r);
     q("#tr-sair").onclick = () => { T.fila = T.fila.slice(0, T.pos + (r ? 1 : 0)); T.pos = T.fila.length; T.resposta = null; quiz(alvo); };
     q("#tr-edit").onclick = () => editarQuestao(qst, () => quiz(alvo));
+    const verPdf = alvo.querySelector("[data-ver-pdf]"); if (verPdf) verPdf.onclick = () => Pdfs.verQuestao(qst);   // v2.80
   }
 
   async function marcar(letra, alvo) {
@@ -182,24 +188,24 @@
   }
 
   // ------------------------------------------------------------- importar
-  function importar(alvo) {
+  function importar(alvo, pronta) {
     alvo.innerHTML = `<div class="${card}">
       <div class="flex justify-between items-center mb-3"><h3 class="text-xl font-black text-white">Cole as questões que você copiou</h3>
       <button id="tr-voltar" class="text-sm text-yellow-400 font-bold">← Voltar</button></div>
-      <p class="text-sm text-slate-400 mb-3">Funciona com o texto copiado do QConcursos/TEC ou de PDFs de prova: enunciado e alternativas A) ... E). Se tiver uma linha "Gabarito: C", ele já vem junto.</p>
+      <p class="text-sm text-slate-400 mb-3">Funciona com o texto copiado do QConcursos/TEC ou de PDFs de prova: enunciado e alternativas A) ... E). O gabarito vem junto, na linha "Gabarito: C" ou na lista do final ("1: C 2: E").</p>
       <div class="grid sm:grid-cols-2 gap-3 mb-3"><input id="im-mat" list="mod-lista-mat-tr" placeholder="Matéria" value="${esc(T.materia)}" class="${inputCls}">
         <datalist id="mod-lista-mat-tr">${M.materias().map((m) => `<option value="${esc(m)}">`).join("")}</datalist>
-        <input id="im-ass" placeholder="Assunto (opcional)" class="${inputCls}"></div>
+        <input id="im-ass" placeholder="Assunto (opcional)" value="${esc(pronta ? T.assunto : "")}" class="${inputCls}"></div>
       <textarea id="im-texto" rows="14" class="w-full ${inputCls} font-mono text-sm" placeholder="Q1234567 Ano: 2023 Banca: CESGRANRIO&#10;Enunciado da questão...&#10;A) ...&#10;B) ...&#10;...&#10;Gabarito: B"></textarea>
       <button id="im-analisar" class="w-full mt-3 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black">Transformar em questões</button>
       <div id="im-previa" class="mt-5"></div></div>`;
     const q = (s) => alvo.querySelector(s);
     q("#tr-voltar").onclick = () => { T.tela = "inicio"; render(alvo); };
-    q("#im-analisar").onclick = async () => {
-      T.previa = await P.analisarQuestoes(q("#im-texto").value);
+    const conferir = () => {
       const pv = q("#im-previa");
       if (!T.previa.length) { pv.innerHTML = '<p class="text-red-300">Não reconheci nenhuma questão. Confira se as alternativas começam com A), B), C)...</p>'; return; }
-      pv.innerHTML = `<div class="flex justify-between items-center mb-3"><b class="text-white">${T.previa.length} questões reconhecidas</b>
+      const semGab = T.previa.filter((x) => !x.gabarito).length;
+      pv.innerHTML = `<div class="flex justify-between items-center mb-3"><b class="text-white">${T.previa.length} questões reconhecidas${semGab ? ` · <span class="text-orange-400">${semGab} sem gabarito</span>` : ""}</b>
         <button id="im-salvar" class="px-5 py-2 rounded-xl bg-yellow-500 text-slate-950 font-black">Salvar ${T.previa.length} questões</button></div>
         <div class="space-y-2">${T.previa.map((x, i) => `<div class="p-3 rounded-xl bg-slate-800/50 flex gap-3 items-start">
           <span class="text-slate-500 text-sm w-6">${i + 1}</span><div class="flex-1 text-sm text-slate-200">${esc(x.enunciado.slice(0, 220))}${x.enunciado.length > 220 ? "…" : ""}
@@ -209,9 +215,12 @@
       pv.querySelectorAll("select[data-i]").forEach((s) => (s.onchange = () => (T.previa[Number(s.dataset.i)].gabarito = s.value)));
       pv.querySelector("#im-salvar").onclick = async () => {
         const n = await P.salvarQuestoes(T.previa, q("#im-mat").value.trim(), q("#im-ass").value.trim());
-        toast(`${n} questões salvas!`); T.previa = []; T.materia = q("#im-mat").value.trim(); T.tela = "inicio"; render(alvo);
+        const rep = T.previa.length - n;
+        toast(`${n} questões salvas${rep ? `, ${rep} repetida(s) ignorada(s)` : ""}!`); T.previa = []; T.materia = q("#im-mat").value.trim(); T.tela = "inicio"; render(alvo);
       };
     };
+    q("#im-analisar").onclick = async () => { T.previa = await P.analisarQuestoes(q("#im-texto").value); conferir(); };
+    if (pronta) { q("#im-texto").hidden = q("#im-analisar").hidden = true; q("h3").textContent = "Confira as questões do caderno"; conferir(); }
   }
 
   // ------------------------------------------------------------- banco
@@ -288,6 +297,7 @@
         <div class="flex flex-wrap gap-1 mb-5">${S.itens.map((x, i) => `<button data-ir="${i}" class="w-8 h-7 rounded text-[11px] font-bold ${i === S.pos ? "ring-2 ring-yellow-400" : ""} ${S.respostas[x.id] ? "bg-blue-600 text-white" : "bg-slate-800 text-slate-400"}">${x.numero}</button>`).join("")}</div>
         ${ctx ? `<details ${ctx.length < 900 ? "open" : ""} class="mb-4 p-4 rounded-2xl bg-slate-800/50 border border-slate-700"><summary class="text-xs font-bold text-slate-400 cursor-pointer">Texto-base / comando</summary><div class="mt-2 text-slate-300 text-sm leading-relaxed whitespace-pre-line">${esc(ctx)}</div></details>` : ""}
         <div class="text-white text-lg leading-relaxed whitespace-pre-line"><b class="text-yellow-400 mr-2">${q.numero}</b>${esc(item || q.enunciado)}</div>
+        ${window.Pdfs ? `<div class="mt-2">${Pdfs.botaoQuestao(q)}</div>` : ""}
         <div class="grid grid-cols-3 gap-3 mt-6">
           <button data-resp="C" class="py-4 rounded-xl font-black text-lg ${r === "C" ? "bg-emerald-600 text-white" : "bg-slate-800 text-emerald-300 hover:bg-slate-700"}">CERTO <span class="opacity-50 text-sm">C</span></button>
           <button data-resp="E" class="py-4 rounded-xl font-black text-lg ${r === "E" ? "bg-red-600 text-white" : "bg-slate-800 text-red-300 hover:bg-slate-700"}">ERRADO <span class="opacity-50 text-sm">E</span></button>
@@ -298,6 +308,7 @@
       alvo.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => ir(Number(b.dataset.ir))));
       alvo.querySelectorAll("[data-resp]").forEach((b) => (b.onclick = () => { S.respostas[q.id] = b.dataset.resp; ir(S.pos + 1); }));
       alvo.querySelector("#sm-ant").onclick = () => ir(S.pos - 1);
+      const verPdf = alvo.querySelector("[data-ver-pdf]"); if (verPdf) verPdf.onclick = () => Pdfs.verQuestao(q);
       alvo.querySelector("#sm-prox").onclick = () => ir(S.pos + 1);
       alvo.querySelector("#sm-sair").onclick = () => { clearInterval(relogio); salvarAndamento(); S = null; T.tela = "inicio"; render(alvo); };
       alvo.querySelector("#sm-entregar").onclick = () => {
@@ -360,7 +371,7 @@
           <div class="p-3 rounded-xl bg-red-900/30"><div class="text-2xl font-black text-red-300">${r.erros}</div><div class="text-[11px] text-slate-400">errados (−1)</div></div>
           <div class="p-3 rounded-xl bg-slate-800/60"><div class="text-2xl font-black text-slate-300">${r.branco}</div><div class="text-[11px] text-slate-400">em branco (0)</div></div></div>
         <div class="mt-6 space-y-1">${Object.entries(r.porMateria).sort((a, b) => (b[1].a - b[1].e) - (a[1].a - a[1].e)).map(([m, v]) => `<div class="flex justify-between text-sm p-2 rounded-lg bg-slate-800/40"><b class="text-white">${esc(m)}</b><span class="text-slate-400">${v.a} certos · ${v.e} errados · ${v.q - v.a - v.e} em branco · <b class="${v.a - v.e >= 0 ? "text-emerald-400" : "text-red-400"}">${v.a - v.e >= 0 ? "+" : ""}${v.a - v.e}</b></span></div>`).join("")}</div>
-        <p class="text-xs text-slate-500 mt-4">Na Cebraspe o erro tira 1 ponto: deixe em branco o que você não sabe. Os itens errados já viraram flashcards (se a opção estiver ligada).</p>
+        <p class="text-xs text-slate-500 mt-4">Na Cesgranrio (A–E) errar não desconta: nunca deixe em branco. Só na Cebraspe (C/E) o erro tira 1 ponto. Os itens errados já viraram flashcards (se a opção estiver ligada).</p>
         <div class="flex gap-3 justify-center mt-6 flex-wrap">${r.erradas.length ? `<button id="sm-rever" class="px-5 py-3 rounded-xl bg-yellow-500 text-slate-950 font-black">Rever os ${r.erradas.length} que errei</button>` : ""}
           <button id="sm-voltar" class="px-5 py-3 rounded-xl bg-slate-800 text-white font-bold">Voltar</button></div></div>`;
       if (alvo.querySelector("#sm-rever")) alvo.querySelector("#sm-rever").onclick = () => {
