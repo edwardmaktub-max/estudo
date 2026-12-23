@@ -64,7 +64,7 @@ window.INICIO_CELULAR = String(Date.now());
 const pronto = (async () => {
   const py = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/"});
   await py.loadPackage("sqlite3");
-  const zip = await fetch("programa.zip");
+  const zip = await fetch("programa.zip", {cache: "no-cache"});   // sem isto o navegador usa o programa antigo por 10 min após uma publicação
   if (!zip.ok) throw new Error("rede");
   py.unpackArchive(await zip.arrayBuffer(), "zip", {extractDir: "/programa"});
   py.runPython('import os, sys\nos.environ["PETRO_DADOS"] = "/dados"\nsys.path.insert(0, "/programa")');
