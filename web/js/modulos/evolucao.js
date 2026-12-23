@@ -1,7 +1,7 @@
 /*
  * MÓDULO "EVOLUÇÃO": como está o seu estudo, com dados de todas as partes do programa
  * (horas, plano, check-in, simulados, treino, QConcursos, flashcards, caderno de erros, roteiro e etapas).
- * v2.5: tendências por semana, nota líquida Cebraspe com projeção até a prova, roteiro no tempo,
+ * v2.5: tendências por semana, nota da prova (formato da banca de A Prova) com projeção até a prova, roteiro no tempo,
  * horas planejadas × feitas, energia × rendimento, erros anotados × revisados e situação dos tópicos.
  */
 (function () {
@@ -39,11 +39,11 @@
       frase = partes.join(" ");
     }
     return `<div class="grid grid-cols-3 gap-3 text-center mb-4">
-        <div><div class="text-2xl font-black ${cor(c.atual)}">${c.atual}</div><div class="text-[11px] text-slate-500">nota líquida desta semana (em 100 itens)</div></div>
+        <div><div class="text-2xl font-black ${cor(c.atual)}">${c.atual}</div><div class="text-[11px] text-slate-500">${c.formato === "certo_errado" ? "nota líquida desta semana (em 100 itens)" : "% de acerto A–E desta semana"}</div></div>
         <div><div class="text-2xl font-black ${p ? (p.por_semana >= 0 ? "text-emerald-400" : "text-red-400") : "text-slate-500"}">${p ? sinal(p.por_semana) : "—"}</div><div class="text-[11px] text-slate-500">pontos por semana (tendência)</div></div>
         <div><div class="text-2xl font-black ${p && p.nota !== null ? cor(p.nota) : "text-slate-500"}">${p && p.nota !== null ? p.nota : "—"}</div><div class="text-[11px] text-slate-500">nota prevista no dia da prova${p && p.semanas_ate_prova ? ` (faltam ${Math.round(p.semanas_ate_prova)} sem.)` : ""}</div></div>
       </div>
-      <p class="text-xs text-slate-400">Cebraspe: cada item errado anula um certo. Mínimo: <b class="text-white">${c.minimo}</b>${c.meta ? ` · sua meta: <b class="text-white">${c.meta}</b>` : ""}. ${frase}</p>`;
+      <p class="text-xs text-slate-400">${c.formato === "certo_errado" ? "Cebraspe: cada item errado anula um certo." : "Cesgranrio: errar não desconta; a nota é o % de acerto."} Mínimo: <b class="text-white">${c.minimo}</b>${c.meta ? ` · sua meta: <b class="text-white">${c.meta}</b>` : ""}. ${frase}</p>`;
   }
 
   function ritmoRoteiro(r) {
@@ -71,11 +71,12 @@
     graficos.splice(0).forEach((g) => { try { g.destroy(); } catch (_) {} });
     const vista = localStorage.getItem("EvolucaoVista") || "geral";
     const btn = (k, t) => `<button data-vista="${k}" class="px-4 py-2 rounded-xl text-sm font-black transition ${vista === k ? "bg-yellow-500 text-slate-950 shadow" : "bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white"}">${t}</button>`;
-    alvo.innerHTML = `<div class="flex gap-2">${btn("geral", "📈 Visão geral")}${btn("raiox", "🔬 Raio-X")}${btn("calendario", "📅 Calendário")}</div><div id="ev-corpo" class="space-y-6"></div>`;
+    alvo.innerHTML = `<div class="flex gap-2">${btn("geral", "📈 Visão geral")}${btn("raiox", "🔬 Raio-X")}${btn("calendario", "📅 Calendário")}${btn("tempo", "⏱ Tempo")}</div><div id="ev-corpo" class="space-y-6"></div>`;
     alvo.querySelectorAll("[data-vista]").forEach((b) => (b.onclick = () => { localStorage.setItem("EvolucaoVista", b.dataset.vista); render(alvo); }));
     const corpo = alvo.querySelector("#ev-corpo");
     if (vista === "raiox" && window.RaioX) return window.RaioX.render(corpo);
     if (vista === "calendario" && window.Calendario) return window.Calendario.render(corpo);
+    if (vista === "tempo" && window.TempoDia) return window.TempoDia.render(corpo);
     return renderGeral(corpo);
   }
 
@@ -85,7 +86,7 @@
     const fc = ev.flashcards.reduce((a, r) => ({ total: a.total + r.total, dom: a.dom + r.dominados, hoje: a.hoje + r.hoje }), { total: 0, dom: 0, hoje: 0 });
     const tr = ev.treino.reduce((a, r) => ({ resp: a.resp + r.respondidas, ac: a.ac + r.acertos }), { resp: 0, ac: 0 });
     const pf = ev.plano_x_feito[ev.plano_x_feito.length - 1] || { feitas: 0, planejadas: 0 };
-    const c = ev.cebraspe;
+    const c = ev.nota_prova;
     const kpi = (v, rot, cor = "text-white") => `<div class="${card} !p-4"><div class="text-3xl font-black ${cor}">${v}</div><div class="text-xs text-slate-500 mt-1">${rot}</div></div>`;
     const h3 = (txt, sub) => `<h3 class="font-black text-white">${txt}</h3>${sub ? `<p class="text-[11px] text-slate-500 mb-3">${sub}</p>` : '<div class="mb-3"></div>'}`;
 
@@ -93,7 +94,7 @@
       <div class="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-4">
         ${kpi(t.horas_total + "h", "estudadas no total")}
         ${kpi(`${pf.feitas}<span class="text-base text-slate-500">/${pf.planejadas}h</span>`, "nesta semana (feitas/plano)", pf.feitas >= pf.planejadas ? "text-emerald-400" : "text-yellow-400")}
-        ${kpi(c.atual ?? "—", "nota líquida C/E (100 itens)", c.atual === null ? "text-slate-500" : c.atual >= c.minimo ? "text-emerald-400" : "text-red-400")}
+        ${kpi(c.atual ?? "—", c.formato === "certo_errado" ? "nota líquida C/E (100 itens)" : "% de acerto A–E (semana)", c.atual === null ? "text-slate-500" : c.atual >= c.minimo ? "text-emerald-400" : "text-red-400")}
         ${kpi(tr.resp ? Math.round((tr.ac / tr.resp) * 100) + "%" : "—", `acerto no treino (${tr.resp} resp.)`, "text-emerald-400")}
         ${kpi(ev.ritmo_roteiro.concluidas + "/" + ev.ritmo_roteiro.total, "aulas do roteiro", "text-blue-400")}
         ${kpi(fc.dom + "/" + fc.total, "flashcards dominados", "text-blue-400")}
@@ -103,7 +104,7 @@
       ${ev.faltam.length ? `<div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200"><b>⚠ Faltam dados para algumas partes:</b>
         <ul class="list-disc ml-5 mt-1 text-amber-100/80">${ev.faltam.map((f) => `<li>${esc(f)}</li>`).join("")}</ul></div>` : ""}
       <div class="grid lg:grid-cols-2 gap-6">
-        <div class="${card}">${h3("Rumo à prova (Cebraspe)", "Nota líquida = certos − errados, nos itens Certo/Errado do Treino, por semana.")}
+        <div class="${card}">${h3(c.formato === "certo_errado" ? "Rumo à prova (Cebraspe)" : "Rumo à prova (Cesgranrio)", c.formato === "certo_errado" ? "Nota líquida = certos − errados, nos itens Certo/Errado do Treino, por semana." : "% de acerto nas questões A–E do Treino, por semana (a banca vem de A Prova).")}
           ${rumoAProva(c)}<div class="h-48 mt-3"><canvas id="ev-cebraspe"></canvas></div></div>
         <div class="${card}">${h3("Horas: planejadas × feitas", "Planejadas pelo seu plano atual (Plano Inteligente), últimas 12 semanas.")}<div class="h-72"><canvas id="ev-plano"></canvas></div></div>
         <div class="${card}">${h3("Acerto por semana", "Treino do programa + resultados do QConcursos que você registrou.")}
@@ -115,7 +116,7 @@
         <div class="${card}">${h3("Tópicos mais fracos", "Menor acerto, com pelo menos 5 questões feitas.")}
           <div class="space-y-3">${ev.topicos_fracos.map((x) => `<div><div class="flex justify-between text-sm"><span class="text-white font-bold truncate mr-2">${esc(x.materia)} · ${esc(x.assunto)}</span><span class="text-slate-400 whitespace-nowrap">${x.pct}% de ${x.feitas}</span></div>
             <div class="h-2 bg-slate-800 rounded-full"><div class="h-2 rounded-full ${x.pct >= 80 ? "bg-emerald-500" : x.pct >= 60 ? "bg-yellow-500" : "bg-red-500"}" style="width:${x.pct}%"></div></div></div>`).join("") || vazio("Ainda não há tópico com 5+ questões feitas.")}</div></div>
-        <div class="${card}">${h3("Nota nos simulados (% de acerto bruto)", "Simulados antigos (Cesgranrio, A–E) e novos (Cebraspe) juntos — compare só a tendência.")}
+        <div class="${card}">${h3("Nota nos simulados (% de acerto bruto)", "Simulados de Cesgranrio (A–E) e Cebraspe (C/E) juntos — compare só a tendência.")}
           <div class="h-64">${ev.simulados.length ? '<canvas id="ev-sim"></canvas>' : vazio("Nenhum simulado registrado.")}</div></div>
         <div class="${card}">${h3("Acerto no treino por matéria")}
           <div class="space-y-3">${ev.treino.map((r) => { const p = r.respondidas ? Math.round((r.acertos / r.respondidas) * 100) : 0; return `
@@ -137,7 +138,7 @@
     const labC = c.semanas.map((s) => semana(s.inicio)).concat(temNota ? ["prova"] : []);
     const linha = (v, cor, rot) => ({ label: rot, data: labC.map(() => v), borderColor: cor, borderDash: [6, 4], pointRadius: 0, borderWidth: 1.5 });
     grafico("ev-cebraspe", { type: "line", data: { labels: labC, datasets: [
-        { label: "nota líquida", data: c.semanas.map((s) => s.nota).concat(temNota ? [null] : []), borderColor: COR.verde, backgroundColor: COR.verde, spanGaps: true, tension: 0.3 },
+        { label: c.formato === "certo_errado" ? "nota líquida" : "% de acerto", data: c.semanas.map((s) => s.nota).concat(temNota ? [null] : []), borderColor: COR.verde, backgroundColor: COR.verde, spanGaps: true, tension: 0.3 },
         ...(temNota ? [{ label: "projeção", data: labC.map((_, i) => (i === labC.length - 1 ? c.projecao.nota : i === labC.length - 2 ? c.atual : null)), borderColor: COR.amarelo, borderDash: [3, 3], spanGaps: true }] : []),
         linha(c.minimo, COR.vermelho, "mínimo"), ...(c.meta ? [linha(c.meta, COR.azul, "meta")] : []) ] },
       options: { maintainAspectRatio: false, plugins: { legend: { ...legenda, position: "bottom" } }, scales: { x: eixo, y: { ...eixo, suggestedMin: 0, suggestedMax: 100 } } } });
