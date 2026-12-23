@@ -13,7 +13,8 @@ window.TempoExtra = (function () {
   const MINIMO_GRAVAR = 30;
   let etapaRodando = false;
   let livreRodando = false;    // v2.20: mini cronômetro ⏱ ligado → treino/flashcards não contam de novo
-  const ultimo = { em: 0, origem: "" };   // v2.39: última vez que o tempo automático contou (bolinha verde)
+  const ultimo = { em: 0, origem: "", pausado: false };   // v2.39: última vez que o tempo automático contou (bolinha verde)
+  let autoPausado = false;      // v2.45: você parou a contagem automática pela bolinha; a parada automática continua valendo
 
   const bossAberto = () => typeof cronoSeg !== "undefined" && (cronoOn || cronoSeg > 0);
 
@@ -27,7 +28,8 @@ window.TempoExtra = (function () {
     if (livreRodando) { window.MiniCrono?.anotar(origem); return; }   // o ⏱ já conta: só anota o que você fez
     if (bossAberto()) return;
     if (origem !== "etapa" && etapaRodando) return;
-    ultimo.em = Date.now(); ultimo.origem = origem;
+    ultimo.em = Date.now(); ultimo.origem = origem; ultimo.pausado = autoPausado;
+    if (autoPausado) return;
     const k = origem + "|" + (materia || "Revisão");
     pendente[k] = (pendente[k] || 0) + segundos;
   }
@@ -80,6 +82,6 @@ window.TempoExtra = (function () {
   });
 
   return { somar, somarDesde, gravar, definirEtapaRodando: (v) => { etapaRodando = !!v; },
-           definirLivreRodando: (v) => { livreRodando = !!v; }, ultimo,
+           definirLivreRodando: (v) => { livreRodando = !!v; }, ultimo, pausarAuto: (v) => { autoPausado = !!v; }, pausadoAuto: () => autoPausado,
            ocupado: () => (bossAberto() ? "o Boss Fight" : etapaRodando ? "o cronômetro do Estudar agora" : ""), _pendente: pendente };
 })();
