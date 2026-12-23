@@ -74,6 +74,7 @@ function adicionarErroBase() {
         $('erro-motivo').value = '';
         $('erro-causa').value = '';
         if($('erro-duvida')) $('erro-duvida').checked = false;
+        if($('erro-certeza')) $('erro-certeza').checked = false;
 
         if(btnSalvar) {
             btnSalvar.innerHTML = textoOriginal;
@@ -86,7 +87,7 @@ function adicionarErroBase() {
         if (aulaRoteiro) { aulaRoteiro.questoes -= 1; if (isDuvida) aulaRoteiro.acertos -= 1; }
         if (btnSalvar) { btnSalvar.innerHTML = textoOriginal; btnSalvar.disabled = false; }
         avisarFalhaGravacao("o erro não foi registrado", err);
-    }).salvarMapeamentoErro(s, m, t, q, c, o);
+    }).salvarMapeamentoErro(s, m, t, q, c, o, !!($('erro-certeza') && $('erro-certeza').checked));
 }
 
 function togStErroBase(i) { 
