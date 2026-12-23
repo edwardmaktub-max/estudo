@@ -45,19 +45,60 @@
   // lista (não objeto): a chave "1" iria para a frente da "0.9"
   const TAMANHOS = [["0.9", "Pequeno"], ["1", "Normal"], ["1.1", "Grande"], ["1.25", "Maior"]];
 
+  // v2.74: vidro e fundo ajustáveis. Cada estilo traz seus números iniciais (opacidade %, desfoque px, brilho da borda %).
+  const ESTILOS_VIDRO = [
+    ["nenhum", "Sem vidro", null],
+    ["barras", "Só nas barras", { opacidade: 25, desfoque: 22, borda: 12 }],
+    ["fosco", "Fosco", { opacidade: 6, desfoque: 26, borda: 14 }],
+    ["liquido", "Líquido", { opacidade: 6, desfoque: 28, borda: 24, sombra: 60, saturacao: 180 }],
+    ["colorido", "Colorido", { opacidade: 32, desfoque: 22, borda: 28 }],
+  ];
+  // v2.77: mais fundos; "personalizado" usa as 4 cores escolhidas (CORES_FUNDO)
+  const FUNDOS = [["petrobras", "Petrobras"], ["oceano", "Oceano"], ["por-do-sol", "Pôr do sol"], ["aurora", "Aurora"],
+    ["neon", "Neon"], ["floresta", "Floresta"], ["lavanda", "Lavanda"], ["fogo", "Fogo"], ["noite", "Noite"], ["menta", "Menta"],
+    ["prisma", "Prisma"], ["grafite", "Grafite"], ["personalizado", "Minhas cores"], ["liso", "Liso (sem manchas)"]];
+  const MOVIMENTOS = [["flutuar", "Flutuar"], ["girar", "Girar"], ["pulsar", "Pulsar"], ["ondas", "Ondas"]];
+  const CORES_FUNDO = ["cor1", "cor2", "cor3", "cor4"];
+  const ANIMACOES = [["parada", "Parada"], ["lenta", "Lenta"], ["normal", "Normal"], ["rapida", "Rápida"]];
+  const VELOCIDADES = { lenta: 2, normal: 1, rapida: 0.45 };   // multiplica a duração da animação
+  const SLIDERS = [["opacidade", "Opacidade do vidro", 0, 60, "%"], ["desfoque", "Desfoque", 0, 40, " px"],
+    ["borda", "Brilho da borda", 0, 60, "%"], ["saturacao", "Cores através do vidro", 100, 250, "%"], ["sombra", "Sombra (cartões flutuando)", 0, 100, "%"],
+    ["forca", "Força das cores do fundo", 0, 100, "%"], ["escala", "Tamanho das manchas", 50, 160, "%"]];
+  const VIDRO_PADRAO = { vidro: "liquido", opacidade: 6, desfoque: 28, borda: 24, saturacao: 180, sombra: 60, fundo: "petrobras", forca: 100, escala: 100,
+    animacao: "normal", movimento: "flutuar", cor1: "#008542", cor2: "#1a92a9", cor3: "#fdc82f", cor4: "#7c3aed" };
+  // valores vêm do banco: só aceita o que existe e números dentro da faixa
+  function normalizarVidro(a) {
+    a = a || {};
+    const dentro = (lista, x, pad) => (lista.some(([k]) => k === x) ? x : pad);
+    const num = (k) => { const [, , min, max] = SLIDERS.find(([n]) => n === k); const x = Number(a[k]); return Number.isFinite(x) ? Math.min(max, Math.max(min, Math.round(x))) : VIDRO_PADRAO[k]; };
+    const cor = (k) => (/^#[0-9a-f]{6}$/i.test(a[k]) ? a[k].toLowerCase() : VIDRO_PADRAO[k]);
+    return { vidro: dentro(ESTILOS_VIDRO, a.vidro, VIDRO_PADRAO.vidro), fundo: dentro(FUNDOS, a.fundo, VIDRO_PADRAO.fundo),
+      animacao: dentro(ANIMACOES, a.animacao, VIDRO_PADRAO.animacao), movimento: dentro(MOVIMENTOS, a.movimento, VIDRO_PADRAO.movimento),
+      ...Object.fromEntries(SLIDERS.map(([k]) => [k, num(k)])), ...Object.fromEntries(CORES_FUNDO.map((k) => [k, cor(k)])) };
+  }
+
   // Troca as variáveis --ac-*/--am-* e o --zoom; guarda uma cópia no localStorage para o <head> aplicar antes de desenhar
   function aplicarAparencia(ap) {
     const p = PALETAS[ap.cor] || PALETAS.amarelo, vars = {};
     const ac = p.ac.split("|"), am = (p.am || p.ac).split("|");
     TONS.forEach((t, i) => { vars[`--ac-${t}`] = ac[i]; vars[`--am-${t}`] = am[i]; });
     vars["--zoom"] = TAMANHOS.some(([k]) => k === ap.tamanho) ? ap.tamanho : "1";
-    Object.entries(vars).forEach(([k, v]) => document.documentElement.style.setProperty(k, v));
+    // v2.74: vidro e fundo (estilo.css, layout novo / tema escuro)
+    const v = normalizarVidro(ap);
+    Object.assign(vars, { "--vidro-opac": v.opacidade / 100, "--vidro-blur": v.desfoque + "px", "--vidro-borda": v.borda / 100,
+      "--vidro-sat": v.saturacao + "%", "--vidro-sombra": v.sombra / 100, "--fundo-escala": v.escala / 100,
+      "--fundo-forca": v.forca / 100, "--fundo-vel": VELOCIDADES[v.animacao] || 1,
+      "data-vidro": v.vidro, "data-fundo": v.fundo, "data-anim": v.animacao, "data-mov": v.movimento });
+    // minhas cores: vão como --f1..--f4 (r g b); nos outros fundos sai o estilo inline para valer o do CSS
+    const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(" ");
+    CORES_FUNDO.forEach((k, i) => { if (v.fundo === "personalizado") vars[`--f${i + 1}`] = rgb(v[k]); else document.documentElement.style.removeProperty(`--f${i + 1}`); });
+    Object.entries(vars).forEach(([k, v]) => k.startsWith("data-") ? document.documentElement.setAttribute(k, v) : document.documentElement.style.setProperty(k, v));
     try { localStorage.setItem("layoutAparencia", JSON.stringify(vars)); } catch (e) {}
   }
 
   let cfg = {};
-  let origCards = [], origNav = [], favHeader = null, favSep = null;
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let origCards = [], origNav = [], favHeader = null, favSep = null, botaoPainel = null;
+  const esc = window.esc;
 
   function normalizar(c) {
     c = c && typeof c === "object" ? c : {};
@@ -65,7 +106,7 @@
       cards: { ordem: c.cards?.ordem || [], ocultos: c.cards?.ocultos || [] },
       menu: { ocultos: c.menu?.ocultos || [], fixos: c.menu?.fixos || [] },
       inicial: c.inicial || "aba-dashboard",
-      aparencia: { cor: c.aparencia?.cor || "amarelo", tamanho: String(c.aparencia?.tamanho || "1") },
+      aparencia: { cor: c.aparencia?.cor || "amarelo", tamanho: String(c.aparencia?.tamanho || "1"), ...normalizarVidro(c.aparencia) },
     };
   }
 
@@ -87,6 +128,7 @@
       el.classList.toggle("lay-oculto", c.cards.ocultos.includes(k));
       sec.appendChild(el);
     });
+    if (botaoPainel) sec.appendChild(botaoPainel);   // sempre depois dos cartões
 
     const nav = document.querySelector("aside nav");
     const fixos = c.menu.fixos.map((id) => origNav.find((n) => n.id === id)).filter(Boolean);
@@ -114,6 +156,15 @@
     catch (e) { window.avisarFalhaGravacao("layout personalizado", e); }
   }
 
+  // Menu do botão direito (menu_direito.js): sem acao só informa; com acao ("fixos", "ocultos" ou "inicial") muda e grava.
+  function telaDoMenu(aba, acao) {
+    const id = "btn-" + aba, c = normalizar(cfg);
+    if (acao === "inicial") c.inicial = aba;
+    else if (acao) c.menu[acao] = c.menu[acao].includes(id) ? c.menu[acao].filter((x) => x !== id) : [...c.menu[acao], id];
+    if (acao) salvar(c);
+    return { fixa: c.menu.fixos.includes(id), oculta: c.menu.ocultos.includes(id), inicial: c.inicial === aba };
+  }
+
   // ---------- janela "Personalizar layout" ----------
   function abrir() {
     fechar();
@@ -122,7 +173,8 @@
     const opcoesInicio = botoesMenu().filter((b) => /mudarAba\('aba-/.test(b.getAttribute("onclick") || ""));
     const fundo = document.createElement("div");
     fundo.id = "lay-janela";
-    fundo.className = "fixed inset-0 z-[300] bg-slate-950/80 backdrop-blur flex items-center justify-center p-4";
+    // layout novo: fundo da janela claro e sem desfoque, para ver o vidro mudando atrás enquanto ajusta
+    fundo.className = `fixed inset-0 z-[300] ${NOVO ? "bg-slate-950/30" : "bg-slate-950/80 backdrop-blur"} flex items-center justify-center p-4`;
     fundo.innerHTML = `
       <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6 space-y-6 text-slate-200">
         <div class="flex justify-between items-center">
@@ -153,6 +205,32 @@
             </div>
           </div>
         </div>
+        ${NOVO ? `
+        <div id="lay-vidro" class="space-y-4 p-4 rounded-2xl bg-slate-800/40 border border-slate-700">
+          <div class="flex justify-between items-center">
+            <div><div class="font-black text-white">Vidro e fundo</div>
+              <div class="text-[11px] text-slate-500">Muda na hora, no tema escuro e no claro.</div></div>
+            <button data-acao="vidro-padrao" class="text-xs font-bold text-slate-400 hover:text-yellow-400">Voltar ao padrão</button>
+          </div>
+          ${[["vidro", "Estilo do vidro", ESTILOS_VIDRO], ["fundo", "Plano de fundo", FUNDOS], ["movimento", "Movimento do fundo", MOVIMENTOS], ["animacao", "Velocidade do fundo", ANIMACOES]].map(([campo, titulo, lista]) => `
+          <div>
+            <div class="text-xs font-bold text-slate-500 mb-2">${titulo}</div>
+            <div class="flex flex-wrap gap-2">${lista.map(([k, n]) => `
+              <button data-campo="${campo}" data-valor="${k}" aria-pressed="${sel[campo] === k}"
+                class="px-3 py-2 rounded-xl border font-bold text-sm ${sel[campo] === k ? "border-yellow-500 text-yellow-400" : "border-slate-700 text-slate-300"}">${n}</button>`).join("")}
+            </div>
+          </div>`).join("")}
+          <div id="lay-cores" class="${sel.fundo === "personalizado" ? "" : "hidden"} flex flex-wrap items-center gap-3">
+            <span class="text-xs font-bold text-slate-500">Minhas cores:</span>${CORES_FUNDO.map((k, i) => `
+            <label class="flex items-center gap-1 text-xs text-slate-400">${i + 1}<input type="color" data-cor-fundo="${k}" value="${sel[k]}" class="w-9 h-9 rounded-lg bg-transparent cursor-pointer"></label>`).join("")}
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">${SLIDERS.map(([k, n, min, max, un]) => `
+            <label class="block">
+              <span class="flex justify-between text-xs font-bold text-slate-500"><span>${n}</span><span data-mostra="${k}">${sel[k]}${un}</span></span>
+              <input type="range" data-slider="${k}" min="${min}" max="${max}" value="${sel[k]}" class="w-full mt-1 accent-yellow-500">
+            </label>`).join("")}
+          </div>
+        </div>` : ""}
         <label class="block">
           <span class="text-xs font-bold uppercase tracking-widest text-slate-500">Tela ao abrir o programa</span>
           <select id="lay-inicial" class="mt-2 w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-white">
@@ -192,6 +270,29 @@
       </div>`;
     document.body.appendChild(fundo);
 
+    // marca o botão escolhido de cada grupo e põe os números nos controles deslizantes
+    const mostrarVidro = () => {
+      fundo.querySelectorAll("[data-campo]").forEach((b) => {
+        const ativo = sel[b.dataset.campo] === b.dataset.valor;
+        b.setAttribute("aria-pressed", ativo);
+        b.classList.toggle("border-yellow-500", ativo); b.classList.toggle("text-yellow-400", ativo);
+        b.classList.toggle("border-slate-700", !ativo); b.classList.toggle("text-slate-300", !ativo);
+      });
+      SLIDERS.forEach(([k, , , , un]) => {
+        const r = fundo.querySelector(`[data-slider="${k}"]`);
+        if (r) { r.value = sel[k]; fundo.querySelector(`[data-mostra="${k}"]`).textContent = sel[k] + un; }
+      });
+      fundo.querySelector("#lay-cores")?.classList.toggle("hidden", sel.fundo !== "personalizado");
+      CORES_FUNDO.forEach((k) => { const c = fundo.querySelector(`[data-cor-fundo="${k}"]`); if (c) c.value = sel[k]; });
+    };
+    fundo.addEventListener("input", (e) => {
+      const k = e.target.dataset.slider, kc = e.target.dataset.corFundo;
+      if (!k && !kc) return;
+      if (kc) sel[kc] = e.target.value; else sel[k] = Number(e.target.value);
+      mostrarVidro();
+      aplicarAparencia(sel);
+    });
+
     const lista = fundo.querySelector("#lay-cards");
     let arrastando = null;
     lista.addEventListener("dragstart", (e) => { arrastando = e.target.closest("li"); e.dataTransfer.effectAllowed = "move"; });
@@ -219,6 +320,17 @@
           else { b.classList.toggle("border-yellow-500", ativo); b.classList.toggle("text-yellow-400", ativo);
                  b.classList.toggle("border-slate-700", !ativo); b.classList.toggle("text-slate-300", !ativo); }
         });
+        return aplicarAparencia(sel);
+      }
+      // v2.74 vidro e fundo: pré-visualiza na hora; trocar o estilo traz os números daquele estilo
+      if (alvo.dataset.campo || alvo.dataset.acao === "vidro-padrao") {
+        if (alvo.dataset.acao === "vidro-padrao") Object.assign(sel, VIDRO_PADRAO);
+        else {
+          sel[alvo.dataset.campo] = alvo.dataset.valor;
+          const inicial = alvo.dataset.campo === "vidro" && ESTILOS_VIDRO.find(([k]) => k === alvo.dataset.valor)[2];
+          if (inicial) Object.assign(sel, inicial);
+        }
+        mostrarVidro();
         return aplicarAparencia(sel);
       }
       if (alvo.dataset.mover) {
@@ -252,14 +364,30 @@
 
   // ---------- menu em grupos (v2.3) ----------
   const COMO_USAR = "como-usar";
-  const GRUPOS = [
+  const GRUPOS_CLASSICO = [
     [null, ["btn-aba-dashboard"]],
-    ["Estudar", ["btn-aba-estudar", "btn-aba-treino", "btn-aba-flashcards", "btn-aba-prioridades", "btn-aba-resumos", "btn-aba-mapas", "btn-aba-cronometro", COMO_USAR]],
+    ["Estudar", ["btn-aba-estudar", "btn-aba-trilha", "btn-aba-aulas", "btn-aba-treino", "btn-aba-flashcards", "btn-aba-prioridades", "btn-aba-resumos", "btn-aba-mapas", "btn-aba-cronometro", COMO_USAR]],
     ["Planejar e acompanhar", ["btn-aba-cronograma", "btn-aba-roteiro", "btn-aba-prova", "btn-aba-simulados", "btn-aba-erros", "btn-aba-evolucao", "btn-aba-diaprova"]],
     ["Motivação", ["btn-aba-motivacao", "btn-aba-sobre", "btn-aba-perfil", "btn-aba-economia", "btn-aba-mercado"]],
     ["Configurar", ["btn-aba-ajustes"]],   // v2.9: Central de Ajustes
   ];
+  // v2.71 layout novo (html.novo): 4 grupos, o de jogo recolhido, e nomes mais simples
+  const NOVO = document.documentElement.classList.contains("novo");
+  const GRUPOS_NOVO = [
+    [null, ["btn-aba-dashboard", "btn-aba-estudar", "btn-aba-trilha", "btn-aba-aulas"]],
+    ["Estudar", ["btn-aba-treino", "btn-aba-flashcards", "btn-aba-prioridades", "btn-aba-resumos", "btn-aba-mapas", "btn-aba-cronometro"]],
+    ["Prova", ["btn-aba-cronograma", "btn-aba-roteiro", "btn-aba-prova", "btn-aba-simulados", "btn-aba-erros", "btn-aba-evolucao", "btn-aba-diaprova", "btn-aba-sobre"]],
+    ["Jogo", ["btn-aba-motivacao", "btn-aba-perfil", "btn-aba-economia", "btn-aba-mercado"]],
+    ["Configurar", ["btn-aba-ajustes", COMO_USAR]],
+  ];
+  const NOMES_NOVO = { "btn-aba-treino": "Questões", "btn-aba-cronometro": "Foco (cronômetro)", "btn-aba-roteiro": "Roteiro de aulas",
+    "btn-aba-erros": "Caderno de erros", "btn-aba-perfil": "Perfil", "btn-aba-economia": "Banco de moedas", "btn-aba-mercado": "Loja" };
+  function renomear(b, nome) {
+    const t = [...b.childNodes].reverse().find((n) => n.nodeType === 3 && n.textContent.trim());
+    if (t) t.textContent = " " + nome;
+  }
   function reagruparMenu(nav) {
+    const GRUPOS = NOVO ? GRUPOS_NOVO : GRUPOS_CLASSICO;
     const botoes = [...nav.querySelectorAll(":scope > button")];
     const chave = (b) => b.id || (/comoUsar/.test(b.getAttribute("onclick") || "") ? COMO_USAR : "");
     nav.querySelectorAll(":scope > div").forEach((d) => d.remove()); // títulos e divisórias antigos
@@ -272,8 +400,27 @@
         t.className = "text-[10px] font-bold text-slate-500 uppercase tracking-widest px-4 mb-2";
         t.textContent = titulo;
         nav.append(sep, t);
+        if (NOVO && titulo === "Jogo") {   // título vira botão de abrir/fechar o grupo; lembra a escolha
+          t.className += " cursor-pointer hover:text-yellow-400";
+          t.setAttribute("role", "button"); t.tabIndex = 0;
+          const abrir = (sim) => {
+            nav.classList.toggle("jogo-aberto", sim);
+            t.innerHTML = `${titulo} <i class="fa-solid fa-chevron-${sim ? "up" : "down"} ml-1"></i>`;
+            t.setAttribute("aria-expanded", sim);
+            try { localStorage.setItem("menuJogoAberto", sim ? "1" : ""); } catch (e) {}
+          };
+          t.onclick = () => abrir(!nav.classList.contains("jogo-aberto"));
+          t.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); t.onclick(); } };
+          abrir(localStorage.getItem("menuJogoAberto") === "1");
+        }
       }
-      ids.forEach((id) => { const b = botoes.find((x) => chave(x) === id); if (b) { nav.appendChild(b); usados.add(b); } });
+      ids.forEach((id) => {
+        const b = botoes.find((x) => chave(x) === id);
+        if (!b) return;
+        nav.appendChild(b); usados.add(b);
+        if (NOVO && titulo === "Jogo") b.classList.add("grupo-jogo");
+        if (NOVO && NOMES_NOVO[id]) renomear(b, NOMES_NOVO[id]);
+      });
       // botão que ninguém listou (módulo novo) entra em "Planejar e acompanhar"
       if (gi === 2) botoes.filter((b) => !usados.has(b) && !GRUPOS.some(([, l]) => l.includes(chave(b)))).forEach((b) => { nav.appendChild(b); usados.add(b); });
     });
@@ -366,9 +513,48 @@
     btn.onclick = abrir;
     nav.after(btn);
 
-    try { cfg = normalizar(await programa.lerConfig(CHAVE, null)); }
+    // v2.71: chave entre o layout novo e o clássico (recarrega a tela: as cores são montadas no <head>)
+    const troca = document.createElement("button");
+    troca.className = btn.className.replace("mb-6", "-mt-4 mb-6");
+    troca.innerHTML = NOVO ? '<i class="fa-solid fa-clock-rotate-left w-5"></i> Voltar ao layout antigo' : '<i class="fa-solid fa-wand-magic-sparkles w-5"></i> Usar o layout novo';
+    troca.onclick = () => { try { localStorage.setItem("layoutNovo", NOVO ? "0" : "1"); } catch (e) {} location.reload(); };
+    btn.after(troca);
+    if (NOVO) {
+      botaoPainel = document.createElement("button");
+      botaoPainel.className = "w-full py-3 rounded-2xl border border-slate-700 text-sm font-bold text-slate-400 hover:text-white hover:border-slate-500";
+      const rotular = () => { botaoPainel.textContent = document.documentElement.classList.contains("painel-completo") ? "Mostrar menos" : "Mostrar o painel completo"; };
+      botaoPainel.onclick = () => {
+        const sim = document.documentElement.classList.toggle("painel-completo");
+        try { localStorage.setItem("painelCompleto", sim ? "1" : ""); } catch (e) {}
+        rotular();
+      };
+      rotular();
+    }
+
+    // v2.59: menu lateral encolhível (só ícones); lembra a escolha
+    const recolher = document.createElement("button");
+    recolher.id = "btn-recolher";
+    recolher.className = "absolute top-[3.1rem] right-3 w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:text-yellow-400";
+    const marcarRecolhido = (sim) => {
+      document.body.classList.toggle("menu-recolhido", sim);
+      recolher.innerHTML = `<i class="fa-solid fa-angles-${sim ? "right" : "left"}"></i>`;
+      recolher.title = recolher.ariaLabel = sim ? "Abrir menu" : "Recolher menu";
+      // recolhido, o nome some: vira dica ao passar o mouse
+      document.querySelectorAll("aside button:not(#btn-recolher)").forEach((b) => { if (sim) { b.title = b.textContent.trim(); b.ariaLabel = b.title; } else { b.removeAttribute("title"); b.removeAttribute("aria-label"); } });
+      try { localStorage.setItem("menuRecolhido", sim ? "1" : ""); } catch (e) {}
+    };
+    recolher.onclick = () => marcarRecolhido(!document.body.classList.contains("menu-recolhido"));
+    const topo = document.querySelector("aside > div > div");
+    topo.classList.add("relative");
+    topo.appendChild(recolher);
+
+    try {
+      cfg = normalizar(await programa.lerConfig(CHAVE, null));
+      window.Layout.tela = telaDoMenu;   // só depois de ler: gravar antes apagaria o layout salvo
+    }
     catch (e) { console.warn("layout:", e); cfg = normalizar(null); }
     aplicar();
+    marcarRecolhido(localStorage.getItem("menuRecolhido") === "1"); // depois do aplicar: os botões do menu já estão no lugar
     // tela inicial: só troca se ninguém já abriu outra aba (ex.: sessão retomada no cronômetro)
     const visivel = document.querySelector(".aba-conteudo:not(.hidden)");
     if (cfg.inicial !== "aba-dashboard" && document.getElementById(cfg.inicial) && visivel?.id === "aba-dashboard") mudarAba(cfg.inicial);
