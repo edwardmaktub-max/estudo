@@ -3,6 +3,17 @@
 (function () {
   "use strict";
   var pai = window.parent;
+  if (pai.VISITANTE) {   // memória no lugar do localStorage: o visitante não vê nem muda o que é do dono
+    var dados = new Map();
+    Object.defineProperty(window, "localStorage", { value: {
+      getItem: function (k) { return dados.has(String(k)) ? dados.get(String(k)) : null; },
+      setItem: function (k, v) { dados.set(String(k), String(v)); },
+      removeItem: function (k) { dados.delete(String(k)); },
+      clear: function () { dados.clear(); },
+      key: function (i) { return Array.from(dados.keys())[i] || null; },
+      get length() { return dados.size; }
+    } });
+  }
   var fetchOriginal = window.fetch.bind(window);
 
   function chamar(url, corpo) {
