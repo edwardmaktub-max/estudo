@@ -53,7 +53,6 @@
   };
 
   function avisarErro(nome, erro) {
-    if (nome === "registrarEvento") return console.warn("[ponte] auditoria:", erro); // registro silencioso
     window.avisarFalhaGravacao(nome, erro);
   }
 
@@ -82,6 +81,13 @@
       }
     });
   }
+
+  // Texto do usuário/IA dentro de innerHTML: uma só função para o programa todo (v2.97; antes havia 7 cópias)
+  window.esc = function (s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  };
 
   window.google = window.google || {};
   window.google.script = {
