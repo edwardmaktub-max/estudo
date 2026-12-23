@@ -27,7 +27,7 @@
     try { o = await P.geminiOpcoes(ctx.aba, ctx.materia, ctx.assunto, op.aula || null); }
     catch (e) { return toast("⚠️ Gemini: " + e.message); }
     S = { o, ctx, acao: "", cat: "", estilos: new Set(), topico: op.topico || o.topico_padrao || "",
-          aula: op.aula || "", qtd: "", extra: "", resposta: "", texto: "", verPrompt: false, previa: null };
+          aula: op.aula || "", qtd: "", extra: op.extra || "", resposta: "", texto: "", verPrompt: false, previa: null };
     escolher(op.acao || o.recomendadas[0]);
     desenhar();
   }
@@ -196,6 +196,19 @@
           if (S.verPrompt) desenhar();
         }
         if (f === "ver") { S.verPrompt = !S.verPrompt; if (S.verPrompt) await gerar(); desenhar(); }
+        if (f === "conferir" && S.acao === "trilha_diario") {   // v2.98: volta para a agenda da trilha
+          const p = await P.trilhaDiarioPrevia(S.resposta);
+          S.previa = !p.itens.length ? `<div class="p-3 rounded-xl bg-red-900/30 text-red-300 text-sm">Não reconheci nada. Cole a resposta inteira do Gemini.</div>`
+            : `<div class="p-3 rounded-xl bg-slate-800/60 text-sm text-slate-300">${p.itens.map((i) => `<div class="mb-1"><b class="text-white">${esc(i.materia || "")} — ${esc(i.assunto || "")}</b> (${esc(i.situacao || "")}): ${esc(i.o_que || "")}</div>`).join("")}</div>`;
+          return desenhar();
+        }
+        if (f === "salvar" && S.acao === "trilha_diario") {
+          const r = await P.trilhaDiarioSalvar(S.resposta);
+          toast(`✅ Agenda atualizada: ${r.salvos} item(ns)${r.repetidos ? ", " + r.repetidos + " repetido(s) ignorado(s)" : ""}.`);
+          S.resposta = ""; S.previa = null; desenhar();
+          M.renderizar(S.ctx.aba);
+          return;
+        }
         if (f === "conferir") mostrarPrevia(await P.geminiPrevia(S.resposta, S.topico ? Number(S.topico) : null));
         if (f === "salvar") {
           const r = await P.geminiImportar(S.resposta, S.topico ? Number(S.topico) : null);
