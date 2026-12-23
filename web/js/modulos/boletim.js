@@ -20,7 +20,9 @@
 
   async function abrir() {
     let b;
-    try { b = await P.boletimDia(); } catch (e) { return M.toast("⚠️ Boletim: " + e.message); }
+    fechar();   // v2.82: o fundo aparece no clique; os dados entram quando chegarem
+    document.body.insertAdjacentHTML("beforeend", `<div id="bol-fundo" class="fixed inset-0 z-[95] bg-slate-950/80 backdrop-blur flex items-center justify-center p-4 text-slate-300" role="status"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Montando o boletim…</div>`);
+    try { b = await P.boletimDia(); } catch (e) { fechar(); return M.toast("⚠️ Boletim: " + e.message); }
     localStorage.setItem(chave(), "SIM");
     fechar();
     const o = b.ontem, h = b.hoje, s = b.semana;
@@ -103,6 +105,8 @@
   function talvezAbrir() {
     if (localStorage.getItem(chave())) return;
     if (window.recoveryAberto) return;
+    // v2.71 layout novo: no máximo uma janela ao abrir; se o fechamento da semana já apareceu, o boletim fica no menu
+    if (window.recoveryMostrado && document.documentElement.classList.contains("novo")) return;
     abrir();
   }
 
