@@ -13,7 +13,7 @@
   const lista = [];
 
   // ---------- utilidades ----------
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const esc = window.esc;
   const toast = (m) => { try { if (typeof mostrarToast === "function") return mostrarToast(m); } catch (_) {} console.log(m); };
   const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const fmtData = (iso) => { if (!iso) return ""; const [a, m, d] = String(iso).split("-"); return d ? `${d}/${m}/${a}` : iso; };
@@ -119,6 +119,105 @@
   };
   window.Modulos = Modulos;
 
+  // v2.88: abre uma tela numa janela por cima. Desde o menu do botão direito: serve para qualquer aba, continua aberta
+  // quando você troca de aba e dá para arrastar, redimensionar e minimizar.
+  // A própria <section> da aba é movida para a janela e volta ao fechar: nada de ids ou cronômetros duplicados.
+  // A section fica com "hidden" (quem conta é a aba de baixo); o estilo.css é que a mostra dentro de #mod-janela.
+  const telasDoMenu = () => [...document.querySelectorAll("aside nav > button[id^='btn-aba-']")];
+  const abaAtual = () => document.querySelector(".aba-conteudo:not(.hidden)")?.id || "";
+  Modulos.abaNaJanela = () => document.querySelector("#mod-janela .aba-conteudo")?.id || "";
+  Modulos.janela = function (id, materia) {
+    if (!id) {   // sem id: lista para escolher
+      document.getElementById("mod-janela-menu")?.remove();
+      const fundo = document.createElement("div");
+      fundo.id = "mod-janela-menu";
+      fundo.className = "fixed inset-0 z-[260] bg-slate-950/60 flex items-start justify-end p-4 pt-16";
+      fundo.innerHTML = `<div class="bg-slate-900 border border-slate-700 rounded-2xl p-2 w-64 max-h-full overflow-y-auto shadow-2xl">
+          <div class="text-xs text-slate-400 px-3 py-2">Abrir por cima desta tela:</div>
+          ${telasDoMenu().map((b) => `<button data-j="${b.id.slice(4)}" class="w-full text-left px-3 py-2 rounded-xl text-sm font-bold text-slate-200 hover:bg-slate-800"><i class="${esc(b.querySelector("i")?.className || "")} text-yellow-500"></i> ${esc(b.textContent.trim())}</button>`).join("")}</div>`;
+      fundo.onclick = (e) => { const b = e.target.closest("[data-j]"); fundo.remove(); if (b) Modulos.janela(b.dataset.j, materia); };
+      return document.body.appendChild(fundo);
+    }
+    const aba = String(id).startsWith("aba-") ? id : "aba-" + id, sec = document.getElementById(aba);
+    if (!sec) return;
+    Modulos.fecharJanela();
+    if (materia) Modulos.cache.filtroMateria = materia;
+    const main = document.querySelector("main"), atual = abaAtual(), rolagem = main.scrollTop;
+    if (aba !== atual) {   // abre pelo caminho normal (desenha tudo) e devolve a aba de baixo sem redesenhar
+      mudarAba(aba);
+      mudarAbaBase(atual);
+    }
+    const menu = document.getElementById("btn-" + aba), jan = document.createElement("div");
+    jan.id = "mod-janela";
+    jan.tabIndex = -1;
+    jan.setAttribute("role", "dialog");
+    jan.className = "fixed z-[45] bg-slate-950 border border-slate-700 rounded-2xl shadow-2xl flex flex-col outline-none";
+    jan.innerHTML = `<div data-barra class="p-3 pl-5 border-b border-slate-800 flex items-center gap-3 cursor-move select-none" title="Arraste para mover">
+        <h3 class="flex-1 min-w-0 truncate font-black text-white"><i class="${esc(menu?.querySelector("i")?.className || "")} text-yellow-500 mr-2"></i>${esc(menu?.textContent.trim() || "Tela")}</h3>
+        <button data-minimizar class="text-slate-400 hover:text-white px-2" title="Minimizar / restaurar"><i class="fa-solid fa-window-minimize"></i></button>
+        <button data-largura class="text-slate-400 hover:text-white px-2" title="Mais larga / mais estreita"><i class="fa-solid fa-left-right"></i></button>
+        <button data-fechar class="text-slate-400 hover:text-white text-xl px-2" title="Fechar (Esc)"><i class="fa-solid fa-xmark"></i></button></div>
+      <div data-corpo class="p-4 overflow-auto flex-1 min-h-0"></div>`;
+    jan.setAttribute("aria-label", jan.querySelector("h3").textContent);
+    jan._casa = document.createComment(aba);   // marca o lugar para onde a section volta
+    sec.replaceWith(jan._casa);
+    sec.classList.remove("fade-in-up");        // a animação usa transform e prenderia a tela cheia dos flashcards
+    jan.querySelector("[data-corpo]").appendChild(sec);
+    main.appendChild(jan);                     // dentro do main para herdar o visual dos cartões
+    posicionar(jan);
+    jan.querySelector("[data-fechar]").onclick = Modulos.fecharJanela;
+    if (aba === atual) mudarAba(aba === "aba-estudar" ? "aba-dashboard" : "aba-estudar");   // era a tela aberta: a de baixo vira outra
+    else main.scrollTop = rolagem;
+    jan.focus({ preventScroll: true });
+  };
+  Modulos.fecharJanela = function () {
+    const jan = document.getElementById("mod-janela");
+    if (!jan) return;
+    jan._casa.replaceWith(jan.querySelector("[data-corpo] > .aba-conteudo"));
+    jan.remove();
+  };
+
+  // lugar e tamanho em pixels da página; com letra "Grande" (zoom) o mouse e innerWidth vêm em pixels da tela
+  const zoomTela = () => parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  function posicionar(jan) {
+    const larg = () => innerWidth / zoomTela(), alt = () => innerHeight / zoomTela();
+    const por = (x, y) => {   // a barra de título nunca sai da tela
+      jan.style.left = Math.max(80 - jan.offsetWidth, Math.min(x, larg() - 80)) + "px";
+      jan.style.top = Math.max(0, Math.min(y, alt() - 48)) + "px";
+    };
+    const padrao = Math.min(720, larg() - 32);
+    Object.assign(jan.style, { width: padrao + "px", height: alt() - 88 + "px", minWidth: "min(320px, 90vw)", resize: "both", overflow: "hidden" });
+    por(larg() - padrao - 16, 72);
+    const barra = jan.querySelector("[data-barra]");
+    let pega = null;
+    barra.onpointerdown = (e) => {
+      if (e.button || e.target.closest("button")) return;
+      const z = zoomTela();
+      pega = { x: e.clientX / z - jan.offsetLeft, y: e.clientY / z - jan.offsetTop };
+      barra.setPointerCapture(e.pointerId);
+    };
+    barra.onpointermove = (e) => { if (pega) por(e.clientX / zoomTela() - pega.x, e.clientY / zoomTela() - pega.y); };
+    barra.onpointerup = barra.onpointercancel = () => { pega = null; };
+    jan.querySelector("[data-largura]").onclick = () => {
+      const estreita = jan.offsetWidth > padrao + 8;
+      jan.style.width = (estreita ? padrao : larg() - 32) + "px";
+      por(estreita ? larg() - padrao - 16 : 16, jan.offsetTop);
+    };
+    let altura = "";
+    jan.querySelector("[data-minimizar]").onclick = () => {
+      const mini = jan.classList.toggle("minimizada");
+      if (mini) altura = jan.style.height;
+      jan.style.height = mini ? "auto" : altura;
+      jan.style.resize = mini ? "none" : "both";
+    };
+    jan._ajustar = () => por(jan.offsetLeft, jan.offsetTop);
+  }
+  window.addEventListener("resize", () => document.getElementById("mod-janela")?._ajustar());
+  // Esc fecha só quando você está mexendo na janela (ela agora fica aberta enquanto usa outras telas)
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !document.getElementById("mod-editor") && document.getElementById("mod-janela")?.contains(document.activeElement)) Modulos.fecharJanela();
+  });
+
   function montar() {
     const container = document.querySelector("#aba-dashboard")?.parentElement;
     const nav = document.querySelector("aside nav");
@@ -149,7 +248,7 @@
     [...frag.childNodes].forEach((n) => { nav.insertBefore(n, ref ? ref.nextSibling : null); ref = n; });
 
     // mudarAba (navegacao.js) chama isto sempre que uma aba abre
-    Modulos.aoMudarAba = (id) => { if (lista.some((m) => "aba-" + m.id === id)) Modulos.renderizar(id); };
+    Modulos.aoMudarAba = (id) => { if (Modulos.abaNaJanela() === id) Modulos.fecharJanela(); if (lista.some((m) => "aba-" + m.id === id)) Modulos.renderizar(id); };
   }
 
   // ---------- Como usar ----------
