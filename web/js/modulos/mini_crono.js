@@ -87,11 +87,23 @@
   }
 
   // bolinha verde: algum relógio está contando agora (⏱, etapa, Boss Fight, ou treino/flashcards nos últimos 5 min)
+  // v2.45: clicar na bolinha para/retoma: ⏱ → pausa; automático → para ou retoma (a parada automática continua valendo)
+  const COR_PONTO = { mini: "bg-emerald-400 shadow-[0_0_8px_#34d399] animate-pulse", fixo: "bg-emerald-400 shadow-[0_0_8px_#34d399] animate-pulse",
+                      auto: "bg-emerald-400 shadow-[0_0_8px_#34d399] animate-pulse cursor-pointer", pausado: "bg-slate-400 cursor-pointer" };
   function ponto(rodando) {
     const p = document.getElementById("mc-ponto");
-    const u = window.TempoExtra?.ultimo, auto = u && Date.now() - u.em < 300000;
-    const quem = rodando ? "o ⏱ mini cronômetro" : (window.TempoExtra && TempoExtra.ocupado()) || (auto ? `o tempo automático (${u.origem})` : "");
-    p.classList.toggle("hidden", !quem);
+    const T = window.TempoExtra, u = T?.ultimo, recente = u && Date.now() - u.em < 60000;   // só enquanto o tempo automático está contando de fato
+    const ocupado = T && T.ocupado();
+    let estado = "", quem = "";
+    if (rodando) { estado = "mini"; quem = "o ⏱ mini cronômetro (clique para pausar)"; }
+    else if (ocupado) { estado = "fixo"; quem = ocupado + " (pare por lá)"; }
+    else if (recente && T.pausadoAuto()) { estado = "pausado"; quem = "contagem automática parada (clique para retomar)"; }
+    else if (recente) { estado = "auto"; quem = `o tempo automático (${u.origem}) (clique para parar)`; }
+    if (p.dataset.estado !== estado) {
+      p.dataset.estado = estado;
+      p.className = `fixed top-2 left-2 z-[90] w-4 h-4 rounded-full ${COR_PONTO[estado] || ""}`;
+    }
+    p.classList.toggle("hidden", !estado);
     p.title = quem ? "Contando o seu tempo: " + quem : "";
   }
 
@@ -132,7 +144,14 @@
     document.body.appendChild(b);
     const p = document.createElement("div");
     p.id = "mc-ponto";
-    p.className = "hidden fixed top-2 left-2 z-[90] w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] animate-pulse";
+    p.className = "hidden fixed top-2 left-2 z-[90] w-4 h-4 rounded-full";
+    p.addEventListener("click", () => {
+      const e = p.dataset.estado;
+      if (e === "mini") pausar();
+      else if (e === "auto") TempoExtra.pausarAuto(true);
+      else if (e === "pausado") TempoExtra.pausarAuto(false);
+      desenhar();
+    });
     document.body.appendChild(p);
     const base = window.mudarAba;   // anota as abas abertas enquanto o ⏱ roda
     if (base) window.mudarAba = (id) => { anotar(id); return base(id); };
@@ -140,5 +159,13 @@
     setInterval(desenhar, 1000);
   });
 
-  window.MiniCrono = { ligar, pausar, parar, anotar };
+  // Tecla M: inicia ou pausa o mini cronômetro (fora de campos de texto)
+  document.addEventListener("keydown", (e) => {
+    // e.key pode vir vazio (autopreenchimento do navegador dispara keydown sem tecla)
+    if (String(e.key || "").toLowerCase() !== "m" || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || e.target.isContentEditable) return;
+    if (ler().inicio) pausar(); else ligar();
+  });
+
+  window.MiniCrono = { ligar, pausar, parar, anotar, rodando: () => !!ler().inicio };
 })();
