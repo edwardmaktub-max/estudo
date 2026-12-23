@@ -1,0 +1,472 @@
+{
+  "shortcuts": [
+    {
+      "id": "pp-iniciar",
+      "label": "Iniciar",
+      "icon": "▶️",
+      "color": "#16a34a",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/iniciar"
+    },
+    {
+      "id": "pp-pausar",
+      "label": "Pausar",
+      "icon": "⏸️",
+      "color": "#f59e0b",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/pausar"
+    },
+    {
+      "id": "pp-encerrar",
+      "label": "Encerrar",
+      "icon": "⏹️",
+      "color": "#64748b",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/encerrar"
+    },
+    {
+      "id": "pp-quimica",
+      "label": "Química",
+      "icon": "🧪",
+      "color": "#0ea5e9",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/materia/Qu%C3%ADmica"
+    },
+    {
+      "id": "pp-fisica",
+      "label": "Física",
+      "icon": "⚛️",
+      "color": "#6366f1",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/materia/F%C3%ADsica"
+    },
+    {
+      "id": "pp-matematica",
+      "label": "Matemática",
+      "icon": "📐",
+      "color": "#8b5cf6",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/materia/Matem%C3%A1tica"
+    },
+    {
+      "id": "pp-portugues",
+      "label": "Português",
+      "icon": "📖",
+      "color": "#ec4899",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/materia/Portugu%C3%AAs"
+    },
+    {
+      "id": "pp-acerto",
+      "label": "Acertei",
+      "icon": "✅",
+      "color": "#16a34a",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/acerto"
+    },
+    {
+      "id": "pp-erro",
+      "label": "Errei",
+      "icon": "❌",
+      "color": "#dc2626",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/erro"
+    },
+    {
+      "id": "pp-duvida",
+      "label": "Dúvida",
+      "icon": "❓",
+      "color": "#0ea5e9",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/duvida"
+    },
+    {
+      "id": "pp-desfazer",
+      "label": "Desfazer",
+      "icon": "↩️",
+      "color": "#64748b",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/desfazer"
+    },
+    {
+      "id": "pp-m-base",
+      "label": "Não sabia",
+      "icon": "📚",
+      "color": "#475569",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/motivo/base"
+    },
+    {
+      "id": "pp-m-conta",
+      "label": "Conta",
+      "icon": "🧮",
+      "color": "#475569",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/motivo/conta"
+    },
+    {
+      "id": "pp-m-distracao",
+      "label": "Distração",
+      "icon": "💭",
+      "color": "#475569",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/motivo/distracao"
+    },
+    {
+      "id": "pp-m-branco",
+      "label": "Branco",
+      "icon": "🫥",
+      "color": "#475569",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/motivo/branco"
+    },
+    {
+      "id": "pp-bloco",
+      "label": "Começar bloco",
+      "icon": "🚀",
+      "color": "#16a34a",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/bloco"
+    },
+    {
+      "id": "pp-pular",
+      "label": "Pular",
+      "icon": "⏭️",
+      "color": "#64748b",
+      "toggle": false,
+      "subPageHold": false,
+      "cmd": "conhost.exe",
+      "args": "--headless curl.exe -s -m 2 http://127.0.0.1:47823/celular/pular"
+    }
+  ],
+  "pages": [
+    {
+      "id": "pp-estudo",
+      "title": "Cronômetro",
+      "icon": "⏱️",
+      "enabled": true,
+      "widgets": [
+        {
+          "id": "pp-v-boss",
+          "type": "push",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 2,
+          "options": {
+            "key": "boss",
+            "title": "Cronômetro",
+            "initialValue": "Abra o app no PC",
+            "style": "big",
+            "unit": "",
+            "min": 0,
+            "max": 100
+          }
+        },
+        {
+          "id": "pp-iniciar-w",
+          "type": "button",
+          "x": 0,
+          "y": 2,
+          "w": 4,
+          "h": 2,
+          "options": {
+            "id": "pp-iniciar",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-pausar-w",
+          "type": "button",
+          "x": 4,
+          "y": 2,
+          "w": 4,
+          "h": 2,
+          "options": {
+            "id": "pp-pausar",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-encerrar-w",
+          "type": "button",
+          "x": 8,
+          "y": 2,
+          "w": 4,
+          "h": 2,
+          "options": {
+            "id": "pp-encerrar",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-quimica-w",
+          "type": "button",
+          "x": 0,
+          "y": 4,
+          "w": 3,
+          "h": 2,
+          "options": {
+            "id": "pp-quimica",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-fisica-w",
+          "type": "button",
+          "x": 3,
+          "y": 4,
+          "w": 3,
+          "h": 2,
+          "options": {
+            "id": "pp-fisica",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-matematica-w",
+          "type": "button",
+          "x": 6,
+          "y": 4,
+          "w": 3,
+          "h": 2,
+          "options": {
+            "id": "pp-matematica",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-portugues-w",
+          "type": "button",
+          "x": 9,
+          "y": 4,
+          "w": 3,
+          "h": 2,
+          "options": {
+            "id": "pp-portugues",
+            "showLabel": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "pp-questoes",
+      "title": "Questões",
+      "icon": "🎯",
+      "enabled": true,
+      "widgets": [
+        {
+          "id": "pp-v-qlive",
+          "type": "push",
+          "x": 0,
+          "y": 0,
+          "w": 4,
+          "h": 2,
+          "options": {
+            "key": "qlive",
+            "title": "Questões",
+            "initialValue": "Abra o app no PC",
+            "style": "big",
+            "unit": "",
+            "min": 0,
+            "max": 100
+          }
+        },
+        {
+          "id": "pp-acerto-w",
+          "type": "button",
+          "x": 4,
+          "y": 0,
+          "w": 4,
+          "h": 2,
+          "options": {
+            "id": "pp-acerto",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-erro-w",
+          "type": "button",
+          "x": 8,
+          "y": 0,
+          "w": 4,
+          "h": 2,
+          "options": {
+            "id": "pp-erro",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-duvida-w",
+          "type": "button",
+          "x": 0,
+          "y": 2,
+          "w": 6,
+          "h": 2,
+          "options": {
+            "id": "pp-duvida",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-desfazer-w",
+          "type": "button",
+          "x": 6,
+          "y": 2,
+          "w": 6,
+          "h": 2,
+          "options": {
+            "id": "pp-desfazer",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-m-base-w",
+          "type": "button",
+          "x": 0,
+          "y": 4,
+          "w": 3,
+          "h": 2,
+          "options": {
+            "id": "pp-m-base",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-m-conta-w",
+          "type": "button",
+          "x": 3,
+          "y": 4,
+          "w": 3,
+          "h": 2,
+          "options": {
+            "id": "pp-m-conta",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-m-distracao-w",
+          "type": "button",
+          "x": 6,
+          "y": 4,
+          "w": 3,
+          "h": 2,
+          "options": {
+            "id": "pp-m-distracao",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-m-branco-w",
+          "type": "button",
+          "x": 9,
+          "y": 4,
+          "w": 3,
+          "h": 2,
+          "options": {
+            "id": "pp-m-branco",
+            "showLabel": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "pp-plano",
+      "title": "Plano",
+      "icon": "🗓️",
+      "enabled": true,
+      "widgets": [
+        {
+          "id": "pp-v-bloco",
+          "type": "push",
+          "x": 0,
+          "y": 0,
+          "w": 7,
+          "h": 2,
+          "options": {
+            "key": "bloco",
+            "title": "Próximo bloco",
+            "initialValue": "Abra o app no PC",
+            "style": "big",
+            "unit": "",
+            "min": 0,
+            "max": 100
+          }
+        },
+        {
+          "id": "pp-bloco-w",
+          "type": "button",
+          "x": 0,
+          "y": 2,
+          "w": 7,
+          "h": 2,
+          "options": {
+            "id": "pp-bloco",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-pular-w",
+          "type": "button",
+          "x": 0,
+          "y": 4,
+          "w": 7,
+          "h": 2,
+          "options": {
+            "id": "pp-pular",
+            "showLabel": true
+          }
+        },
+        {
+          "id": "pp-v-cron",
+          "type": "push",
+          "x": 7,
+          "y": 0,
+          "w": 5,
+          "h": 6,
+          "options": {
+            "key": "cronograma",
+            "title": "Hoje",
+            "initialValue": "",
+            "style": "list",
+            "unit": "",
+            "min": 0,
+            "max": 100
+          }
+        }
+      ]
+    }
+  ]
+}
