@@ -29,12 +29,7 @@ function initGami() {
         if ($('input-meta-diaria')) $('input-meta-diaria').value = metaH;
     }
 
-    // ⚡ OFENSIVA DINÂMICA REAL (zera se pular dia) — cálculo em calcularOfensiva()
-    const ofensiva = calcularOfensiva();
-    if (ofensiva !== null) {
-        gData.streak = ofensiva;
-        if (db.gamificacao) db.gamificacao.streak = gData.streak;
-    }
+    // Ofensiva: vem só do programa (sequência "nunca zero", com escudos), aplicada por Diagnostico.atualizar (v2.64)
 
     // Missões do dia (v2.4): seguem o que o plano pede — treino, flashcards, revisões e caderno de erros.
     // Antes eram só "1h de cronômetro, 1 aula, mapear 1 erro". Dia novo ou lista antiga = lista nova
@@ -379,44 +374,3 @@ function animarXPGanho() {
     }
 }
 
-// Ofensiva (streak): dias seguidos com estudo, contando até hoje (ou até ontem, se hoje ainda não estudou).
-// diasExtras: datas AAAA-MM-DD a considerar além do histórico (ex.: a sessão que acabou de terminar).
-// Devolve null quando não há histórico nenhum.
-function calcularOfensiva(diasExtras = []) {
-    if ((!db.tempo || db.tempo.length === 0) && !diasExtras.length) return null;
-    let diasUnicosSet = new Set(diasExtras);
-    (db.tempo || []).forEach(t => {
-        let strData = String(t[0] || "").split(' ')[0].trim();
-        let parts = strData.includes('-') ? strData.split('-') : strData.split('/');
-        if (parts.length === 3) {
-            let yyyy = parts[0].length === 4 ? parts[0] : parts[2];
-            let mm = parts[1].padStart(2, '0');
-            let dd = (parts[0].length === 4 ? parts[2] : parts[0]).padStart(2, '0');
-            diasUnicosSet.add(`${yyyy}-${mm}-${dd}`);
-        }
-    });
-    if (diasUnicosSet.size === 0) return null;
-
-    const toStr = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    let hoje = new Date(); hoje.setHours(0,0,0,0);
-    let ontem = new Date(hoje); ontem.setDate(ontem.getDate() - 1);
-    let estudouHoje = diasUnicosSet.has(toStr(hoje));
-    let estudouOntem = diasUnicosSet.has(toStr(ontem));
-    if (!estudouHoje && !estudouOntem) return 0;
-
-    let streakCount = 0;
-    let currDate = estudouHoje ? new Date(hoje) : new Date(ontem);
-    while (diasUnicosSet.has(toStr(currDate))) {
-        streakCount++;
-        currDate.setDate(currDate.getDate() - 1);
-    }
-    return streakCount;
-}
-
-// Ao terminar uma sessão válida, conta o dia de hoje na ofensiva.
-// (Correção: antes usava gData.lastDate, a mesma data das missões diárias — como ela era
-//  atualizada ao abrir o app, a ofensiva nunca subia ao terminar a primeira sessão do dia.)
-// v2.9: a ofensiva é a sequência "nunca zero" calculada pelo programa (mínimo de minutos, descanso e escudos
-// da Central de Ajustes). Diagnostico.atualizar aplica em gData.streak e avisa quando sobe.
-// (chamada antes de gravar: a atualização de verdade fica no retorno do salvamento, em cronometro.js)
-function atualizarOfensivaAposSessao() {}
