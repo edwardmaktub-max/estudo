@@ -162,7 +162,7 @@
             <input id="sb-resp" type="number" min="0" max="100" value="85" class="w-20 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-white"> itens com
             <input id="sb-pct" type="number" min="0" max="100" value="80" class="w-20 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-white">% de acerto
             → <b id="sb-res" class="text-[#fbbf24] text-lg"></b></div>
-          <div class="flex gap-2 mt-3">${[["certo_errado", "Cebraspe (Certo/Errado)"], ["multipla", "Cesgranrio (A a E)"]].map(([f, t]) => `<button data-fmt="${f}" class="px-3 py-1.5 rounded-lg text-xs font-bold ${formatoSim === f ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"}">${t}</button>`).join("")}</div>
+          <div class="flex gap-2 mt-3">${[["multipla", "Cesgranrio (A a E)"], ["certo_errado", "Cebraspe (Certo/Errado)"]].map(([f, t]) => `<button data-fmt="${f}" class="px-3 py-1.5 rounded-lg text-xs font-bold ${formatoSim === f ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"}">${t}</button>`).join("")}</div>
           <p id="sb-regra" class="text-[11px] text-slate-500 mt-2"></p></div></div>`;
   }
 
