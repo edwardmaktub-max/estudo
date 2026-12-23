@@ -205,7 +205,8 @@
     };
     passo(0);
   }
-  setTimeout(perguntarAoAbrir, 20000);
+  // v2.71 layout novo: a pergunta não pula na tela sozinha; vem logo depois do check-in (cronometro.js)
+  if (!document.documentElement.classList.contains("novo")) setTimeout(perguntarAoAbrir, 20000);
 
-  window.Calendario = { render: (alvo) => { alvo.innerHTML = '<p class="text-slate-500 p-6">Montando o calendário...</p>'; return carregar(alvo); } };
+  window.Calendario = { perguntarAoAbrir, render: (alvo) => { alvo.innerHTML = '<p class="text-slate-500 p-6">Montando o calendário...</p>'; return carregar(alvo); } };
 })();
