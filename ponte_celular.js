@@ -4,6 +4,7 @@
   "use strict";
   var pai = window.parent;
   if (pai.VISITANTE) {   // memória no lugar do localStorage: o visitante não vê nem muda o que é do dono
+    document.write('<link rel="stylesheet" href="../visitante.css">');
     var dados = new Map();
     Object.defineProperty(window, "localStorage", { value: {
       getItem: function (k) { return dados.has(String(k)) ? dados.get(String(k)) : null; },
