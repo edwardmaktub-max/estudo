@@ -10,8 +10,15 @@ const MINIMO_PARA_RECUPERAR_SEG = 60;
 let sessaoAbertaVerificada = false;   // só depois de conferir é que começa a gravar por cima
 let aberturaDoPrograma = "";          // muda cada vez que o programa é aberto (/api/ping)
 
+// Id da sessão (v2.97): o programa ignora a 2ª gravação do mesmo id (fechou durante o salvar e a sessão voltou).
+function idDaSessao() {
+    if (!window.idSessao) window.idSessao = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2);
+    return window.idSessao;
+}
+
 function fotografarSessaoAberta() {
     return {
+        id: idDaSessao(),
         quando: Date.now(),
         abertura: aberturaDoPrograma,
         dataHora: getDtBr() + ' ' + new Date().toLocaleTimeString('pt-BR'),
@@ -122,6 +129,7 @@ function restaurarSessaoAberta(s) {
     window.danoAcumuladoAnterior = n(s.danoAnterior);
     window.ultimoBossMortoLvl = n(s.ultimoBoss, -1);
     window.dataSessaoRecuperada = s.dataRecuperada || null;
+    window.idSessao = s.id || null;   // cópia antiga (sem id): ganha um novo
 
     if ($('display-acertos-sessao')) $('display-acertos-sessao').innerText = inGameAcertos;
     if ($('display-erros-sessao')) $('display-erros-sessao').innerText = inGameErros;
