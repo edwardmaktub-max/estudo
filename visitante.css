@@ -1,0 +1,17 @@
+/* Só no modo visitante: tira a parte de jogo (moedas, nível, XP, chefe, ofensiva). Entra pela ponte_celular.js. */
+#header-direita .esconder-foco,
+#bol-fundo,
+#dash-sequencia,
+[data-card="missao-ia"] :has(> #missao-hoje-xp),
+#boss-container-ui > :first-child,
+#boss-container-ui > :first-child ~ .relative,
+#boss-container-ui > :first-child ~ .relative + div,
+#res-xp,
+#btn-boletim,
+#cel-menu [data-original="btn-boletim"],
+.grupo-jogo,
+#cel-menu [data-original="btn-aba-motivacao"],
+#cel-menu [data-original="btn-aba-perfil"],
+#cel-menu [data-original="btn-aba-economia"],
+#cel-menu [data-original="btn-aba-mercado"] { display: none !important; }
+.fa-skull::before, .fa-bolt::before { content: "\f2f2" !important; }
