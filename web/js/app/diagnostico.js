@@ -73,7 +73,7 @@ window.Diagnostico = (function () {
     seqAnterior = s.atual;
     const el = $('dash-sequencia');
     if (!el) return;
-    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = window.esc;
     const restam = Math.max(0, s.escudos_semana - s.escudos_usados);
     const hoje = s.hoje_ok ? '<span class="text-green-400">hoje ✅</span>'
       : `<span class="text-yellow-400">hoje: ${s.hoje_min} de ${s.minimo} min</span>`;
@@ -97,6 +97,8 @@ window.Diagnostico = (function () {
   // v2.8: "Estudar agora" — um clique abre o próximo bloco do plano de hoje na ferramenta certa.
   // Bloco já aberto hoje fica marcado (localStorage) e o próximo clique vai para o seguinte.
   async function estudarAgora() {
+    // v2.95: com a trilha ligada, o dia dela é a única resposta
+    try { if ((await programa.planoDoDia()).trilha) return mudarAba('aba-estudar'); } catch (e) { console.error(e); }
     let dia;
     try { dia = (await programa.planoInteligente('hoje')).dia; }
     catch (e) { mostrarToast('Não consegui montar o plano de hoje: ' + e.message); return mudarAba('aba-estudar'); }
