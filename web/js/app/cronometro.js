@@ -4,7 +4,23 @@
  */
 
 // ficarNaTela = true: o botão do topo abre o check-in sem levar para o Boss Fight (v2.4)
-function abrirCheckinEnergia(ficarNaTela) { if (!ficarNaTela) mudarAba('aba-cronometro'); $('modal-energia').classList.remove('hidden'); }
+// v2.88: indo para o Boss Fight com o check-in de hoje já feito, não pergunta de novo (refazer: botão Bateria do topo)
+function abrirCheckinEnergia(ficarNaTela) {
+    if (!ficarNaTela) { mudarAba('aba-cronometro'); if (window.Diagnostico && Diagnostico.atual && Diagnostico.atual.checkin) return; }
+    $('modal-energia').classList.remove('hidden');
+}
+
+// v2.88: botão ⚔️ do Roteiro e do Cronograma: abre o Boss Fight já com a matéria e a aula escolhidas
+function irParaBoss(linha) {
+    const r = (db.roteiro || []).find((x) => x.linha === linha);
+    if (!r) return;
+    if (cronoOn || cronoSeg) { mostrarToast('Já tem uma sessão no Boss Fight. Termine ou salve antes de trocar de aula.'); return mudarAba('aba-cronometro'); }
+    window.bossAulaPedida = r.linha;   // boss_painel.carregar usa esta aula em vez da do plano
+    const sel = $('crono-materia');
+    if (sel && [...sel.options].some((o) => o.value === r.materia)) { sel.value = r.materia; if (sel.onchange) sel.onchange(); }
+    abrirCheckinEnergia();
+    if ($('crono-aula-select')) { $('crono-aula-select').value = String(r.linha); renderBriefingBossFight(); }
+}
 
 function updateLabel(id,v,l) { $(`val-${id}`).innerText=l[v-1]; }
 
@@ -26,6 +42,8 @@ async function iniciarBossFightComEnergia() {
     const veioDoBotao = Date.now() - (window.estudarAgoraPendente || 0) < 180000;   // 3 min: check-in cancelado não liga depois
     window.estudarAgoraPendente = 0;
     if (veioDoBotao && !cronoOn) { mudarAba('aba-cronometro'); window.acionarIgniçãoTatica(); }
+    // v2.71 layout novo: as perguntas rápidas do dia vêm aqui (não no meio do estudo)
+    else if (document.documentElement.classList.contains('novo') && window.Calendario) Calendario.perguntarAoAbrir();
 }
 
 
@@ -75,23 +93,14 @@ window.registrarRespostaInGame = function(tipo, materiaParam) {
     let materiaAtual = materiaParam;
 
     if (!materiaAtual || typeof materiaAtual !== 'string' || materiaAtual.trim() === "") {
-        let selectMateria = document.getElementById('crono-materia') || 
-                           document.getElementById('materia') || 
-                           document.getElementById('select-materia') ||
-                           document.getElementById('filtro-materia');
+        let selectMateria = document.getElementById('crono-materia');
 
         if (selectMateria && selectMateria.value) {
             materiaAtual = selectMateria.value;
         } else if (typeof sessaoMateria !== 'undefined' && sessaoMateria) {
             materiaAtual = sessaoMateria;
         } else {
-            let elemCronometro = document.getElementById('cronometro-materia') || 
-                                 document.getElementById('display-materia-atual');
-            if (elemCronometro && elemCronometro.innerText) {
-                materiaAtual = elemCronometro.innerText;
-            } else {
-                materiaAtual = 'Português'; 
-            }
+            materiaAtual = 'Português'; 
         }
     }
 
@@ -223,6 +232,7 @@ function atualizarHPBossBase() {
 
                 // Restaura o nome exato do chefe/fase derrotado no Toast
                 if (typeof mostrarToast === 'function') mostrarToast(`⚔️ VOCÊ DERROTOU ${faseAtual.titulo}!`);
+                avisarCelular("Boss derrotado 🏆", faseAtual.titulo, "ok");
                 if (typeof DiretorNarrativo !== 'undefined' && typeof DiretorNarrativo.ganharReputacao === 'function') DiretorNarrativo.ganharReputacao(chaveChefe, 15);
                 if (typeof addXP === 'function') addXP(1000, "Boss Derrotado!");
 
@@ -393,6 +403,7 @@ let isFraude = (score < 30 || (fuga === 'sim' && motivoFuga === 'Celular / Redes
     }
 
     payloadSessaoAtual = { 
+        idSessao: idDaSessao(),
         materia: $('crono-materia').value, 
         aulaNome: $('select-modal-aula').options[$('select-modal-aula').selectedIndex].text, 
         segundos: cronoSeg, 
@@ -447,6 +458,16 @@ let isFraude = (score < 30 || (fuga === 'sim' && motivoFuga === 'Celular / Redes
 
     google.script.run.withSuccessHandler(mensagemRetorno => {
         mostrarToast(mensagemRetorno);
+        if (String(mensagemRetorno).startsWith("Esta sessão já estava salva")) {   // v2.97: nada novo foi gravado
+            db.eco.saldo -= liquido;
+            db.eco.ganhosHoje -= Math.max(0, payload.lazerGanho);
+            renderEconomiaUI();
+            payloadSessaoAtual = null; window.dataSessaoRecuperada = null; window.idSessao = null;
+            if (typeof esquecerSessaoAberta === 'function') esquecerSessaoAberta();
+            cronoSeg = 0; pomoSeg = 0; pausaSeg = 0;
+            $('crono-display').innerText = "00:00:00"; botoesCronoParado(false);
+            return;
+        }
         if (payload.retidoPrevisto && db.gamificacao) {   // espelho só para a tela; quem grava a dívida é o programa
             db.gamificacao.emprestimoSaldo = Math.max(0, Number(db.gamificacao.emprestimoSaldo || 0) - payload.retidoPrevisto);
             gData.emprestimoSaldo = db.gamificacao.emprestimoSaldo;
@@ -495,9 +516,13 @@ let isFraude = (score < 30 || (fuga === 'sim' && motivoFuga === 'Celular / Redes
         window.tempoPausadoTotalSeg = 0;
         payloadSessaoAtual = null;
         window.dataSessaoRecuperada = null;
+        window.idSessao = null;   // a próxima sessão ganha outro id
         if (typeof esquecerSessaoAberta === 'function') esquecerSessaoAberta();
 
         $('crono-display').innerText = "00:00:00"; 
+        botoesCronoParado(false); window.isPausaLimpa = false;
+        if ($('pomo-timer-status')) $('pomo-timer-status').innerHTML = '';
+        if ($('crono-status')) $('crono-status').innerHTML = 'AGUARDANDO COMBATE';
         $('display-acertos-sessao').innerText = "0"; 
         $('display-erros-sessao').innerText = "0"; 
 
@@ -588,27 +613,9 @@ atualizarHPBoss();
           $('dash-tempo').innerText = `${hTot}h ${mTot}m`;
       }
 
-      if($('ranking-tempo-container')) {
-          $('ranking-tempo-container').innerHTML = Object.entries(rM).sort((a,b)=>b[1]-a[1]).map(([m,s],i)=>`
-              <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-700/50">
-                  <div class="flex items-center gap-3">
-                      <div class="w-6 h-6 rounded flex items-center justify-center font-black text-[10px] ${i===0?'bg-yellow-500 text-slate-900':'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}">#${i+1}</div>
-                      <div class="font-bold text-xs text-slate-800 dark:text-slate-200 truncate w-32">${m}</div>
-                  </div>
-                  <div class="text-sm font-black text-slate-600 dark:text-slate-400 font-mono">${Math.floor(s/3600)}h ${Math.floor((s%3600)/60)}m</div>
-              </div>
-          `).join('') || '<p class="text-xs text-slate-500 p-2">Sem registros.</p>';
-      }
-
       let batData = Object.keys(cM).map(k => bCount[k] > 0 ? Math.round(bM[k]/bCount[k]) : 100); 
       windowChartDataValues = { labels: Object.keys(cM), data: Object.values(cM).map(s=>(s/3600).toFixed(2)), battery: batData }; 
-      if(!$('aba-cronometro').classList.contains('hidden')) renderGrafTempo();
     }
-
-function renderGrafTempo() { 
-    if(!windowChartDataValues || !$('chartTempo')) return; let isDark = document.documentElement.classList.contains('dark'); if(chartTemp) chartTemp.destroy(); 
-    chartTemp = new Chart($('chartTempo'), { type: 'bar', data: { labels: windowChartDataValues.labels, datasets: [{ label: 'Horas Estudadas', type: 'bar', data: windowChartDataValues.data, backgroundColor: '#3b82f6', borderRadius: 4, order: 2, yAxisID: 'y' }, { label: 'Média de Bateria (%)', type: 'line', data: windowChartDataValues.battery, borderColor: '#facc15', backgroundColor: '#ca8a04', borderWidth: 3, tension: 0.4, order: 1, yAxisID: 'y1' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { type: 'linear', display: true, position: 'left', grid: { color: isDark ? '#334155' : '#e2e8f0' }, ticks: { color: isDark ? '#94a3b8' : '#64748b' } }, y1: { type: 'linear', display: true, position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false }, ticks: { color: '#facc15', callback: function(val) { return val + "%"; } } }, x: { grid: { display: false }, ticks: { color: isDark ? '#94a3b8' : '#64748b' } } } } }); 
-}
 
 /* FIM FASE 4 */
 /* =====================================================================
@@ -776,8 +783,10 @@ function renderBriefingBossFight() {
 
     // Botão de Link direto para o Google Drive
     if (btnDrive) {
-        if (r.linkMaterial) {
-            btnDrive.innerHTML = `<a href="${r.linkMaterial}" target="_blank" class="w-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-black py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition shadow-md"><i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir Material no Drive</a>`;
+        let pdfLocal = window.Pdfs && Pdfs.temPdf(r.linha);   // v2.79: PDF do computador primeiro, Drive de reserva
+        if (pdfLocal || r.linkMaterial) {
+            btnDrive.innerHTML = `<div class="flex gap-2"><button type="button" onclick="Pdfs.abrirAula(${r.linha})" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white text-xs font-black py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition shadow-md"><i class="fa-solid ${pdfLocal ? 'fa-file-pdf' : 'fa-arrow-up-right-from-square'}"></i> ${pdfLocal ? 'Abrir PDF na pág. ' + (r.pagAtual || 1) : 'Abrir Material no Drive'}</button>`
+                + (pdfLocal && r.linkMaterial ? `<a href="${r.linkMaterial}" target="_blank" title="Link do Drive (reserva)" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold py-2.5 px-3 rounded-xl flex items-center"><i class="fa-solid fa-cloud"></i></a>` : '') + `</div>`;
         } else {
             btnDrive.innerHTML = `<button type="button" disabled class="w-full bg-slate-900 border border-slate-800 text-slate-500 text-xs font-bold py-2.5 px-4 rounded-xl">Sem Link no Roteiro</button>`;
         }
@@ -956,6 +965,7 @@ function umSegundoDeCombate(ultimo = true) {
                     addXP(200 * combo, "Ciclo Concluído!");
                     if(combo >= 2.0) checkBdg('c2');
                     mostrarToast("Meta de foco atingida! Inicie a pausa.");
+                    avisarCelular("Foco concluído ✅", `Hora da pausa de ${$('pomo-pausa').value} min.`, "ok");
                 } else if (pomoSeg > lF) {
                     countOvertimeFoco++;
                     if ((pomoSeg - lF) % 60 === 0) {
@@ -998,6 +1008,7 @@ function umSegundoDeCombate(ultimo = true) {
                     tocar('audio-error');
                     falar("Fim da Pausa! Retome o foco agora ou o sistema punirá seu rendimento.");
                     mostrarToast("Fim da Pausa! Retome o foco.");
+                    avisarCelular("Fim da pausa ⚔️", "Volte ao foco agora.", "warn");
                 } else if (pausaSeg > lP) {
                     countOvertimePausa++;
                     if ((pausaSeg - lP) % 60 === 0) {
@@ -1091,6 +1102,7 @@ window.acionarPausaLegitima = function() {
         if (window.contadorPausaBanheiro === limite) {
             if(typeof tocar === 'function') tocar('audio-error');
             if(typeof mostrarToast === 'function') mostrarToast("⚠️ ALERTA DE DISPERSÃO: Tolerância excedida!");
+            avisarCelular("Pausa estourada ⚠️", "Volte ao Boss Fight.", "error");
             document.getElementById('crono-status').innerHTML = `<span class="text-red-500 animate-pulse"><i class="fa-solid fa-triangle-exclamation"></i> FOCO PERDIDO! Boss Regenerando...</span>`;
             if (typeof CentralDeGatilhos !== 'undefined') CentralDeGatilhos.disparar('MULTA_PROCRASTINACAO');
         } else if (window.contadorPausaBanheiro > limite) {
@@ -1184,10 +1196,24 @@ function marcarDistracoesNoModal() {
     document.getElementById('motivo-fuga-div')?.classList.remove('hidden');
 }
 
+// v2.89: botões do Boss Fight no estado "parado". Antes, ao finalizar, o painel de pausas ficava na tela e o
+// botão de começar sumia: nenhum botão funcionava e era preciso reabrir o app.
+function botoesCronoParado(retomar) {
+    const b = document.getElementById('btn-toggle-crono');
+    if (b) {
+        b.innerHTML = retomar ? '<i class="fa-solid fa-play mr-2"></i> RETOMAR FOCO (ESPAÇO)' : '<i class="fa-solid fa-play mr-2"></i> INICIAR ATAQUE';
+        b.className = retomar ? 'w-full bg-blue-600 hover:bg-blue-500 text-white font-black text-xl py-5 rounded-2xl transition shadow-[0_0_20px_rgba(37,99,235,0.5)] tracking-wide'
+                              : 'w-full bg-red-600 hover:bg-red-500 text-white font-black text-xl py-5 rounded-2xl transition shadow-[0_0_20px_rgba(220,38,38,0.5)] tracking-wide';
+        b.classList.remove('hidden');
+    }
+    document.getElementById('painel-pausas-crono')?.classList.add('hidden');
+}
+
 function pararCronometrosParaAvaliacao() {
     if (typeof cronoInt !== 'undefined') clearInterval(cronoInt);
     if (typeof window.intervaloPausaGeral !== 'undefined') clearInterval(window.intervaloPausaGeral);
     cronoOn = false;
+    botoesCronoParado(true);   // se fechar a avaliação sem salvar, dá para retomar
 
     let isPmo = document.getElementById('toggle-pomodoro') && document.getElementById('toggle-pomodoro').checked;
     let dispSeg = (isPmo && pomoState === 'PAUSA') ? pausaSeg : cronoSeg;
@@ -1223,7 +1249,6 @@ function prepararModalFimSessao() {
         }
     }
 
-    if (document.getElementById('txt-modal-tempo-pausa')) document.getElementById('txt-modal-tempo-pausa').innerText = formatTime(window.tempoPausadoTotalSeg || 0);
 }
 
 // Salvar a sessão: ajustes do modal, ofensiva, gravação, gatilhos do Mundo Vivo e telas
@@ -1231,7 +1256,6 @@ function finalizarProcessoSessao() {
     aplicarAjustesDoModalFim();
     const materia = document.getElementById('crono-materia')?.value || "Geral";
     const score = document.getElementById('res-score')?.innerText || "0";
-    atualizarOfensivaAposSessao();
     finalizarProcessoSessaoBase();
     window.fugasNaSessao = 0;
     dispararGatilhosDaSessao(materia, score);
@@ -1286,3 +1310,44 @@ function aplicarAjustesDoModalFim() {
         mostrarToast(`🎯 ${errosQtd} erro(s) mapeado(s) no sub-tema: ${subtema}!`);
     }
 }
+
+
+// =====================================================================
+// v2.93: Boss Fight ao vivo no celular (PhoneBox, widget "Valor enviado" com a chave "boss").
+// A cada 5 s manda fase, tempo e matéria; o Python repassa (ttl 30 s: fechou o app, o widget esvazia).
+// avisarCelular vibra o celular (fim do foco/pausa, boss derrotado). PhoneBox fechado = nada acontece.
+// =====================================================================
+function avisarCelular(titulo, texto, nivel) {
+    if (repondoSegundos) return;   // segundos atrasados (PC dormiu): não vibra por algo que já passou
+    google.script.run.withFailureHandler(() => {}).phoneboxAviso(titulo, texto || '', nivel || 'info');
+}
+// v3.0: o estado do cronômetro vai ao programa a cada 0,3 s (celularSync, em ponte_qc.js) e de lá ao celular.
+window.estadoParaCelular = function() {
+    const btn = $('btn-toggle-crono');
+    const pausado = !cronoOn && btn && !btn.classList.contains('hidden') && btn.innerText.includes('RETOMAR');
+    const encerrando = !!($('modal-fim-sessao') && !$('modal-fim-sessao').classList.contains('hidden'));   // fechamento aberto no PC
+    if (!cronoOn && !pausado) return { crono: 'parado', encerrando };
+    const isPmo = $('toggle-pomodoro') && $('toggle-pomodoro').checked;
+    const fase = pausado ? 'pausado' : !isPmo ? 'livre' : pomoState === 'PAUSA' ? 'pausa' : 'foco';
+    const seg = fase === 'pausado' ? (window.contadorPausaBanheiro || 0) : fase === 'pausa' ? pausaSeg : fase === 'foco' ? pomoSeg : cronoSeg;
+    const total = fase === 'foco' ? Number($('pomo-foco').value) * 60 : fase === 'pausa' ? Number($('pomo-pausa').value) * 60 : 0;
+    return { encerrando, crono: pausado ? 'pausado' : 'rodando', materia: $('crono-materia') ? $('crono-materia').value : '',
+             boss: { materia: $('crono-materia') ? $('crono-materia').value : '', fase, seg, total, sessao: cronoSeg, oculto: !!window.ocultarTempo } };
+};
+
+// Ordens do celular para o Boss Fight (as mesmas ações dos botões da tela)
+window.celularMateria = function(m) {
+    const s = $('crono-materia');
+    if (!m || !s || cronoOn || cronoSeg > 0) return;   // rodando ou pausada: trocar no meio misturaria o tempo das matérias
+    const op = [...s.options].find(o => o.value === m);
+    if (op) { s.value = m; s.dispatchEvent(new Event('change')); }
+};
+window.celularIniciar = function(materia) {
+    if (cronoOn || window.intervaloIgnicao) return;   // já rodando ou na contagem de 5 s
+    window.celularMateria(materia);
+    const btn = $('btn-toggle-crono');
+    if (btn && !btn.classList.contains('hidden')) window.acionarIgniçãoTatica();
+};
+window.celularEncerrar = function() {
+    if (cronoOn || cronoSeg > 0) abrirModalAvaliacao();   // abre o fechamento na tela do PC (precisa dos seus dados)
+};
