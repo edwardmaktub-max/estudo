@@ -347,7 +347,8 @@ window.atualizarResumoEmprestimo = function() {
     if (!input || !txtDivida) return;
 
     let val = parseFloat(input.value) || 0;
-    let dividaCalculada = Math.ceil(val * (1 + ajuste('eco_juros_pct', 20) / 100)); // juros da Central de Ajustes
+    const juros = ajuste('eco_rigida_on', true) === false ? 0 : ajuste('eco_juros_pct', 20);   // economia leve = sem juros (igual ao programa)
+    let dividaCalculada = Math.ceil(val * (1 + juros / 100)); // juros da Central de Ajustes
     txtDivida.innerText = `${dividaCalculada} moedas`;
 };
 
@@ -355,23 +356,22 @@ window.confirmarEmprestimoTatico = function() {
     let input = document.getElementById('input-valor-emprestimo');
     let valCredito = parseFloat(input.value) || 0;
 
-    if (isNaN(valCredito) || valCredito < 10) {
-        return alert("Digite um valor mínimo de 10 moedas para o empréstimo.");
+    if (isNaN(valCredito) || valCredito < 10 || valCredito > 500) {
+        return alert("O empréstimo vai de 10 a 500 moedas.");
     }
 
-    let dividaAdicional = Math.ceil(valCredito * 1.20);
     fecharModalEmprestimo();
 
     mostrarToast("Processando crédito com Banco Central...");
 
     if (typeof google !== 'undefined' && google.script && google.script.run && typeof google.script.run.tomarEmprestimoTaticoBack === 'function') {
-        google.script.run.withSuccessHandler(novoSaldo => {
+        google.script.run.withSuccessHandler(r => {
+            const novoSaldo = r.saldo;
             db.eco.saldo = novoSaldo;
             if (!db.gamificacao) db.gamificacao = {};
 
-            // (v2.6) a dívida é gravada pelo programa junto com o crédito; aqui só o espelho da tela
-            let dividaAnterior = Number(db.gamificacao.emprestimoSaldo || 0);
-            let novaDividaTotal = dividaAnterior + dividaAdicional;
+            // (v2.97) a dívida vem do programa, que aplica os juros da Central de Ajustes (antes: 20% fixo aqui)
+            let novaDividaTotal = r.divida;
             db.gamificacao.emprestimoSaldo = novaDividaTotal;
             if (typeof gData !== 'undefined') gData.emprestimoSaldo = novaDividaTotal;
             db.eco.divida = novaDividaTotal;
@@ -415,8 +415,9 @@ window.assimilarRecoveryReport = async function(aplicar) {
 // v2.18: janela reformulada — a nota vem do SEU plano (app/servicos/recovery.py), cada parte com o motivo em números.
 window.abrirRecoveryReportModal = async function() {
     window.recoveryAberto = true;   // o Boletim do dia espera esta janela fechar
+    window.recoveryMostrado = true; // v2.71: no layout novo o boletim não vem logo depois (boletim.js)
     const rec = (db && db.recovery) ? db.recovery : {};
-    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const esc = window.esc;
     const ir = Number(rec.ir ?? 0), desconto = Number(rec.desconto ?? 0);
     let m = rec.metricas ?? {};
     if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { m = {}; } }
