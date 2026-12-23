@@ -4,6 +4,7 @@
   "use strict";
   var ATALHOS = [["aba-estudar", "Estudar"], ["aba-flashcards", "Flashcards"], ["aba-cronometro", "Boss"], ["aba-dashboard", "Geral"]];
   var d = document;
+  if (parent.VISITANTE) ATALHOS[2] = ["aba-cronometro", "Foco"];   // sem a caveira do "Boss"
 
   function abaAtual() {
     var a = d.querySelector(".aba-conteudo:not(.hidden)");
@@ -63,7 +64,19 @@
     });
   }
 
+  // visitante: palavras de jogo viram palavras de estudo (o cronômetro reescreve estes textos, por isso passa a cada mudança)
+  function semJogo() {
+    if (!parent.VISITANTE) return;
+    [["#btn-toggle-crono", "INICIAR ATAQUE", "INICIAR ESTUDO"], ["#crono-status", "AGUARDANDO COMBATE", "PRONTO PARA COMEÇAR"],
+     ["#crono-status", "TÁTICA: ", ""]].forEach(function (t) {
+      var el = d.querySelector(t[0]);
+      if (!el) return;
+      [].forEach.call(el.childNodes, function (n) { if (n.nodeType === 3 && n.data.indexOf(t[1]) >= 0) n.data = n.data.replace(t[1], t[2]); });
+    });
+  }
+
   function rotularTabelas() {
+    semJogo();
     d.querySelectorAll(".aba-conteudo table:not(.cel-cartao)").forEach(function (t) {
       var thead = t.querySelector(":scope > thead");
       if (!thead) return;
@@ -84,7 +97,8 @@
     var barra = d.createElement("nav");
     barra.id = "cel-barra";
     barra.innerHTML = ATALHOS.map(function (a, n) {
-      return '<button type="button" data-aba="' + a[0] + '">' + icone(a[0], ["fa-play", "fa-clone", "fa-skull", "fa-chart-pie"][n]) + a[1] + "</button>";
+      var i = parent.VISITANTE && n === 2 ? '<i class="fas fa-stopwatch"></i>' : icone(a[0], ["fa-play", "fa-clone", "fa-skull", "fa-chart-pie"][n]);
+      return '<button type="button" data-aba="' + a[0] + '">' + i + a[1] + "</button>";
     }).join("") + '<button type="button" data-aba="menu"><i class="fas fa-bars"></i>Menu</button>';
     var menu = d.createElement("div");
     menu.id = "cel-menu";
