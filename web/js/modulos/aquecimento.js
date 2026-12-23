@@ -13,7 +13,7 @@ window.Aquecimento = (function () {
     "difícil": { pts: 40, cor: "bg-rose-500/20 text-rose-300" } };
   let J = null, raiz = null;
   const P = () => window.programa;
-  const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const esc = window.esc;
   const recorde = () => Number(localStorage.getItem("AquecimentoRecorde") || 0);
 
   function fechar() { clearInterval(J?.relogio); document.removeEventListener("keydown", teclas); raiz?.remove(); raiz = null; J = null; }
@@ -34,7 +34,7 @@ window.Aquecimento = (function () {
       <h2 class="text-4xl font-black mb-2">Só 2 minutos</h2>
       <p class="text-lg text-slate-300 mb-6">Sem compromisso. <b>Certo ou Errado relâmpago</b> do que você já estudou: muitas fáceis, algumas médias e poucas difíceis. Dá para responder de cabeça.<br>Acertos seguidos multiplicam os pontos. Depois você decide se para ou continua.</p>
       <button data-a="jogar" class="px-10 py-5 rounded-2xl bg-orange-500 hover:bg-orange-400 text-slate-950 text-2xl font-black shadow-2xl hover:scale-105 transition">Bora! <kbd class="text-sm bg-orange-700/50 px-2 rounded">Enter</kbd></button>
-      <p class="text-sm text-slate-400 mt-5">${recorde() ? `Seu recorde: <b class="text-orange-300">${recorde()} pontos</b> · ` : ""}Teclas: <b>C</b> = Certo · <b>E</b> = Errado</p>`);
+      <p class="text-sm text-slate-400 mt-5">${recorde() ? `Seu recorde: <b class="text-orange-300">${recorde()} pontos</b> · ` : ""}Teclas: <b>C</b> = Certo · <b>E</b> = Errado · <b>N</b> = Não sei</p>`);
   }
 
   async function jogar(continuacao) {
@@ -70,6 +70,7 @@ window.Aquecimento = (function () {
       <div class="min-h-[150px] flex items-center justify-center p-6 rounded-3xl bg-white/5 border border-white/10 text-xl leading-relaxed mb-6">${esc(q.enunciado.split("\n\n▶ ").pop())}</div>
       <div class="grid grid-cols-2 gap-4"><button data-a="C" class="py-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-2xl font-black hover:scale-105 transition">✔ Certo <kbd class="text-xs opacity-70">C</kbd></button>
         <button data-a="E" class="py-6 rounded-2xl bg-rose-600 hover:bg-rose-500 text-2xl font-black hover:scale-105 transition">✘ Errado <kbd class="text-xs opacity-70">E</kbd></button></div>
+      <button data-a="NS" class="mt-3 w-full py-3 rounded-2xl border border-dashed border-slate-600 text-slate-300 hover:text-white hover:bg-slate-800 font-black">Não sei <kbd class="text-xs opacity-70">N</kbd> <span class="text-xs font-normal opacity-70">(conta como erro e volta como revisão)</span></button>
       <div class="h-16 mt-4 text-sm">${feedback}</div>`);
   }
 
@@ -114,7 +115,7 @@ window.Aquecimento = (function () {
 
   function acao(a) {
     if (a === "jogar") return jogar(false);
-    if (a === "C" || a === "E") return responder(a);
+    if (a === "C" || a === "E" || a === "NS") return responder(a);
     if (a === "mais") return jogar(true);
     if (a === "boss") { registrar(true); fechar(); try { abrirCheckinEnergia(); } catch (_) {} return; }
     if (a === "estudar") { registrar(true); fechar(); try { mudarAba("aba-estudar"); } catch (_) {} return; }
@@ -124,6 +125,7 @@ window.Aquecimento = (function () {
     if (ev.key === "Escape") return acao("fechar");
     const k = ev.key.toUpperCase();
     if (J && J.resto > 0 && (k === "C" || k === "E")) return responder(k);
+    if (J && J.resto > 0 && k === "N") return responder("NS");
     if (ev.key === "Enter" && raiz?.querySelector('[data-a="jogar"]')) jogar(false);
   }
 
