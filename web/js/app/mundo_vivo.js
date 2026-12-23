@@ -224,45 +224,7 @@ const DiretorNarrativo = {
     }
 };
 
-window.renderizarMapaFaccoes = function() {
-    // ⚡ Resolve o problema das telas duplicadas: Pinta o mapa em TODOS os canvas que encontrar
-    const canvases = document.querySelectorAll('#mapa-faccoes');
-    if (canvases.length === 0) return;
-
-    let rep = db.gamificacao?.reputacao || { "Português": 20, "Matemática": 20, "Física": 20, "Geral": 20 };
-
-    const faccoes = [
-        { x: 5, y: 5, p: Math.max(Number(rep["Português"]) || 0, 5), c: "#3b82f6" },     
-        { x: 55, y: 5, p: Math.max(Number(rep["Matemática"]) || 0, 5), c: "#06b6d4" },    
-        { x: 5, y: 25, p: Math.max(Number(rep["Física"]) || 0, 5), c: "#ef4444" },      
-        { x: 55, y: 25, p: Math.max(Number(rep["Geral"]) || 0, 5), c: "#a855f7" }  
-    ];
-
-    canvases.forEach(canvas => {
-        const ctx = canvas.getContext('2d');
-        const cols = 60; const rows = 30;
-        canvas.width = cols; canvas.height = rows;
-
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(0, 0, cols, rows);
-
-        for (let y = 0; y < rows; y++) {
-            for (let x = 0; x < cols; x++) {
-                let maxInf = 0.5; let dono = "#0f172a"; 
-                faccoes.forEach(f => {
-                    let dist = Math.sqrt(Math.pow(x - f.x, 2) + Math.pow(y - f.y, 2));
-                    let noise = (Math.random() * 0.6) + 0.7; 
-                    let inf = (f.p * noise) / (dist + 0.1); 
-                    if (inf > maxInf) { maxInf = inf; dono = f.c; }
-                });
-                if(dono !== "#0f172a") {
-                    ctx.fillStyle = dono;
-                    ctx.fillRect(x, y, 1, 1);
-                }
-            }
-        }
-    });
-};
+window.renderizarMapaFaccoes = function() { if (window.JornalMV) JornalMV.desenharMapa(); };
 
 // =====================================================================
 // 🎯 CENTRAL MESTRE DE GATILHOS (EVENT BUS DA REFINARIA)
@@ -811,6 +773,7 @@ window.mapaGuerraInterval = null; // Guarda o loop da animação
     // ⚡ Abre todos os modais caso haja duplicação
     document.querySelectorAll('#modal-mundo-vivo').forEach(m => m.classList.remove('hidden'));
 
+    if (window.JornalMV) JornalMV.atualizar();
     renderizarMapaFaccoes();
     clearInterval(window.mapaGuerraInterval);
 
@@ -850,6 +813,7 @@ window.mapaGuerraInterval = null; // Guarda o loop da animação
                     <div>
                         <div class="text-white font-black uppercase text-sm">${fac.nome} <span class="text-[10px] text-slate-500 normal-case tracking-normal">(${key})</span></div>
                         <div class="text-[10px] uppercase font-bold mt-0.5 ${poderCor}">${poderTexto}</div>
+                        <div class="text-[10px] text-slate-500 normal-case mt-0.5">${COMO_SUBIR[key] || ""}</div>
                     </div>
                     <div class="text-2xl font-black text-white font-mono">${val}%</div>
                 </div>
@@ -881,6 +845,7 @@ window.mapaGuerraInterval = null; // Guarda o loop da animação
 function renderizarFeedMundoVivo() {
     let feedContainer = $('mv-feed-noticias');
     if (!feedContainer) return;
+    if (window.JornalMV) JornalMV.atualizar();   // v2.47: o jornal novo desenha a edição, as falas e o mapa
 
     if (window.historicoNoticiasGuerra.length === 0) {
         feedContainer.innerHTML = `<div class="text-slate-600 text-center mt-10"><i class="fa-solid fa-ghost text-4xl mb-4"></i><br>Transmissões silenciadas. Nenhuma atividade registrada no sistema.</div>`;
@@ -908,6 +873,14 @@ function renderizarFeedMundoVivo() {
 
 // Mesmo banco de facções acessível como window.FACCOES_DATABASE (usado pelo Mundo Vivo)
 window.FACCOES_DATABASE = FACCOES_DATABASE;
+
+// v2.46: o que faz cada facção subir (o motivo de cada mudança de reputação)
+const COMO_SUBIR = {
+    "Português": "sobe com questões, flashcards e revisões de Português",
+    "Matemática": "sobe com questões e revisões de Matemática",
+    "Física": "sobe com questões e revisões de Física e Química",
+    "Geral": "sobe com qualquer estudo, Boss Fight e sessões de foco"
+};
 
 // Gatilhos do Mundo Vivo ao terminar uma sessão de foco
 function dispararGatilhosDaSessao(materia, score) {
