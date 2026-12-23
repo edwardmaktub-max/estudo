@@ -50,7 +50,7 @@ const corPct = (p) => p >= 80 ? 'text-green-500' : (p >= 60 ? 'text-yellow-600' 
 
 let db = {};
 
-let chartRadar, chartTemp, chartEcoFluxo, chartEcoFontes, saveTimeout, gamiTimeout, cronoInt;
+let chartRadar, chartEcoFluxo, chartEcoFontes, saveTimeout, gamiTimeout, cronoInt;
 
 let windowChartDataValues;
 
@@ -262,6 +262,6 @@ window.toggleEsconderTimer = function() {
 
 const getRank = l => RANKS.find(r => l <= r.m)?.n || "Lenda";
 
-const mostrarToast = m => { $('toast-msg').innerText=m; $('toast').classList.remove('translate-y-20','opacity-0'); setTimeout(()=>$('toast').classList.add('translate-y-20','opacity-0'),3000); };
+const mostrarToast = m => { if (document.documentElement.classList.contains('novo')) m = String(m).replace(/!+(?=\s|$)/g, '.').replace(/\.\./g, '.'); $('toast-msg').innerText=m; $('toast').classList.remove('translate-y-20','opacity-0'); setTimeout(()=>$('toast').classList.add('translate-y-20','opacity-0'),3000); };
 
 const formatTime = sec => `${Math.floor(sec/3600).toString().padStart(2,'0')}:${Math.floor((sec%3600)/60).toString().padStart(2,'0')}:${(sec%60).toString().padStart(2,'0')}`;
