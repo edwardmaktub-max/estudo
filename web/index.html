@@ -15,9 +15,23 @@
     // Cor de destaque (layout.js): "yellow" e "amber" viram variáveis CSS (padrão em estilo.css)
     (function () {
       const tons = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950], paleta = (p) => Object.fromEntries(tons.map((t) => [t, `rgb(var(--${p}-${t}) / <alpha-value>)`]));
-      tailwind.config = { darkMode: 'class', theme: { extend: { colors: { yellow: paleta('ac'), amber: paleta('am') } } } };
-      try { Object.entries(JSON.parse(localStorage.getItem('layoutAparencia') || '{}')).forEach(([k, v]) => document.documentElement.style.setProperty(k, v)); } catch (e) {}
-      if (localStorage.getItem('tema') === 'claro') document.documentElement.classList.add('tema-claro');   // v2.8 (navegacao.js)
+      const cores = { yellow: paleta('ac'), amber: paleta('am') };
+      // v2.71: layout novo (padrão; "0" = clássico, botão no fim do menu). As cores do Tailwind viram variáveis do estilo.css
+      // (html.novo / html.novo.claro): o mesmo HTML pinta o tema petróleo escuro ou o claro, sem inverter a tela.
+      const novo = localStorage.getItem('layoutNovo') !== '0', claro = localStorage.getItem('tema') === 'claro';
+      if (novo) {
+        const n = paleta('n'), p = paleta('p'), g = paleta('g'), r = paleta('r');
+        Object.assign(cores, { slate: n, gray: n, zinc: n, neutral: n, stone: n,
+          blue: p, indigo: p, purple: p, violet: p, cyan: p, sky: p, teal: p, fuchsia: p, pink: p,
+          emerald: g, green: g, lime: g, red: r, rose: r, orange: paleta('o'), yellow: paleta('acx'), amber: paleta('amx'),
+          white: 'rgb(var(--branco) / <alpha-value>)', black: 'rgb(var(--preto) / <alpha-value>)' });
+        document.documentElement.classList.add('novo');
+        if (localStorage.getItem('painelCompleto') === '1') document.documentElement.classList.add('painel-completo');
+      }
+      tailwind.config = { darkMode: 'class', theme: { extend: { colors: cores } } };
+      // "data-*" = estilo do vidro / fundo / animação (v2.74); o resto são variáveis CSS
+      try { Object.entries(JSON.parse(localStorage.getItem('layoutAparencia') || '{}')).forEach(([k, v]) => k.startsWith('data-') ? document.documentElement.setAttribute(k, v) : document.documentElement.style.setProperty(k, v)); } catch (e) {}
+      if (claro) document.documentElement.classList.add(novo ? 'claro' : 'tema-claro');   // v2.8 (navegacao.js)
     })();
   </script>
 
@@ -362,7 +376,7 @@
   </div>
 
   <div id="modal-pdf" class="fixed inset-0 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 transition-opacity">
-    <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 p-8 rounded-3xl w-[26rem] shadow-2xl relative">
+    <div class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 p-8 rounded-3xl w-[34rem] max-w-[95vw] max-h-[92vh] overflow-y-auto shadow-2xl relative">
       <button onclick="document.getElementById('modal-pdf').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
       <h3 class="text-slate-900 dark:text-white font-black text-xl mb-1"><i class="fa-solid fa-book-open-reader text-yellow-500 mr-2"></i> Diário de Leitura</h3>
       <p id="modal-pdf-aula" class="text-xs text-slate-500 font-bold uppercase tracking-wider mb-6 truncate">Aula X</p>
@@ -372,6 +386,7 @@
         <div><label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Total do PDF</label><input type="number" id="modal-pdf-total" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-center font-black outline-none"></div>
       </div>
       <div class="mb-6"><label class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Observação / Onde Parei?</label><textarea id="modal-pdf-obs" rows="3" class="w-full bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-sm outline-none resize-none"></textarea></div>
+      <div id="modal-pdf-local" class="mb-6"></div>
       <button onclick="salvarModalPDF()" class="w-full bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black py-4 rounded-xl transition shadow-md">Salvar Progresso</button>
     </div>
   </div>
@@ -478,6 +493,7 @@
          </div>
          <button onclick="Diagnostico.estudarAgora()" id="btn-header-estudar" title="Abre o próximo bloco do plano de hoje, já na ferramenta certa" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black uppercase px-3 py-1.5 rounded-lg transition shadow-sm flex items-center gap-1.5 flex-shrink-0"><i class="fa-solid fa-play"></i> Estudar agora</button>
          <button onclick="abrirCheckinEnergia(true)" id="btn-header-checkin" class="esconder-foco bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-black uppercase px-3 py-1.5 rounded-lg transition shadow-sm flex items-center gap-1.5 border border-slate-700 flex-shrink-0"><i class="fa-solid fa-battery-half text-yellow-500"></i> <span id="txt-header-checkin">Check-in</span></button>
+         <button onclick="Modulos.janela(null, document.getElementById('aba-cronometro')?.classList.contains('hidden') ? '' : document.getElementById('crono-materia')?.value)" id="btn-header-janela" title="Abrir outra tela numa janela por cima, sem sair desta (ou botão direito no menu)" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-black uppercase px-3 py-1.5 rounded-lg transition shadow-sm flex items-center gap-1.5 border border-slate-700 flex-shrink-0"><i class="fa-regular fa-window-restore text-sky-400"></i> Janela</button>
          <button onclick="window.toggleAudio()" id="btn-toggle-audio" class="esconder-foco bg-slate-800 hover:bg-slate-700 text-yellow-500 text-[10px] font-black uppercase px-2.5 py-1.5 rounded-lg transition shadow-sm border border-slate-700 flex-shrink-0" title="Ativar/Desativar Sons">
             <i id="icone-audio" class="fa-solid fa-volume-high"></i>
          </button>
@@ -571,7 +587,7 @@
                 <div class="absolute -right-10 -top-10 opacity-10 pointer-events-none transition-transform group-hover:scale-110"><i class="fa-solid fa-crosshairs text-9xl text-indigo-400"></i></div>
                 <div class="flex justify-between items-start mb-4 relative z-10">
                     <div>
-                        <h3 class="text-indigo-400 font-black text-sm uppercase tracking-widest flex items-center gap-2"><i class="fa-solid fa-satellite-dish animate-pulse"></i> Missão Prioritária da IA</h3>
+                        <h3 class="text-indigo-400 font-black text-sm uppercase tracking-widest flex items-center gap-2"><i class="fa-solid fa-satellite-dish animate-pulse"></i> <span class="so-classico">Missão Prioritária da IA</span><span class="so-novo">Missão de hoje</span></h3>
                         <h2 id="missao-hoje-materia" class="text-3xl font-black text-white mt-1">Analisando Roteiro...</h2>
                         <p id="missao-hoje-aula" class="text-slate-400 font-medium text-sm mt-1 truncate max-w-sm">Processando sua próxima meta tática...</p>
                     </div>
@@ -580,7 +596,7 @@
                 
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 relative z-10">
                     <div class="bg-slate-950/50 border border-slate-700/50 p-3 rounded-2xl">
-                        <div class="text-[10px] text-slate-500 font-bold uppercase mb-1">Tempo Est.</div>
+                        <div class="text-[10px] text-slate-500 font-bold uppercase mb-1"><span class="so-classico">Tempo Est.</span><span class="so-novo">Tempo</span></div>
                         <div id="missao-hoje-tempo" class="text-lg font-black text-blue-400">-- min</div>
                     </div>
                     <div class="bg-slate-950/50 border border-slate-700/50 p-3 rounded-2xl">
@@ -588,11 +604,11 @@
                         <div id="missao-hoje-xp" class="text-lg font-black text-green-400">+-- XP</div>
                     </div>
                     <div class="bg-slate-950/50 border border-slate-700/50 p-3 rounded-2xl md:col-span-2">
-                        <div class="text-[10px] text-slate-500 font-bold uppercase mb-1 flex items-center gap-1"><i class="fa-solid fa-brain text-purple-400"></i> Justificativa Tática</div>
+                        <div class="text-[10px] text-slate-500 font-bold uppercase mb-1 flex items-center gap-1"><i class="fa-solid fa-brain text-purple-400"></i> <span class="so-classico">Justificativa Tática</span><span class="so-novo">Por que este assunto</span></div>
                         <div id="missao-hoje-justificativa" class="text-xs text-slate-300 font-medium leading-snug truncate">Calculando risco e incidência...</div>
                     </div>
                 </div>
-                <button onclick="event.stopPropagation(); mudarAba('aba-cronometro')" class="mt-6 w-full bg-indigo-600 hover:bg-indigo-500 text-white font-black py-4 rounded-xl transition shadow-lg flex items-center justify-center gap-2 relative z-10"><i class="fa-solid fa-bolt"></i> Iniciar Missão (Boss Fight)</button>
+                <button onclick="event.stopPropagation(); mudarAba('aba-cronometro')" class="mt-6 w-full bg-indigo-600 hover:bg-indigo-500 text-white font-black py-4 rounded-xl transition shadow-lg flex items-center justify-center gap-2 relative z-10"><i class="fa-solid fa-bolt"></i> <span class="so-classico">Iniciar Missão (Boss Fight)</span><span class="so-novo">Começar agora</span></button>
             </div>
 
             <!-- Barra Global do Edital Petrobras -->
@@ -795,8 +811,8 @@
 
             <div onclick="abrirCheckinEnergia(true)" title="Fazer o check-in de energia" class=" cursor-pointer hover:brightness-110 transition bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700 p-6 rounded-3xl shadow-md text-white flex flex-col justify-between relative overflow-hidden">
                 <div class="flex items-center justify-between mb-4 relative z-10">
-                    <div class="flex items-center gap-2"><i class="fa-solid fa-battery-half text-yellow-500 text-xl"></i><h3 class="font-bold text-xs uppercase tracking-wider text-slate-300">Check-in vs Foco</h3></div>
-                    <span class="text-[9px] font-black bg-blue-500/20 text-blue-400 px-2 py-1 rounded">ÚLTIMOS 7 DIAS</span>
+                    <div class="flex items-center gap-2"><i class="fa-solid fa-battery-half text-yellow-500 text-xl"></i><h3 class="font-bold text-xs uppercase tracking-wider text-slate-300"><span class="so-classico">Check-in vs Foco</span><span class="so-novo">Energia × estudo</span></h3></div>
+                    <span class="text-[9px] font-black bg-blue-500/20 text-blue-400 px-2 py-1 rounded">Últimos 7 dias</span>
                 </div>
                 <div class="w-full relative h-32 z-10">
                     <canvas id="chartCheckinTempo"></canvas>
@@ -974,7 +990,7 @@
       <section id="aba-roteiro" class="aba-conteudo hidden space-y-6">
         <div class="flex flex-col md:flex-row justify-between items-center bg-white dark:bg-slate-800/50 p-4 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm gap-4">
           <div class="flex items-center gap-4 w-full md:w-auto flex-1"><button onclick="document.getElementById('modal-add-roteiro').classList.remove('hidden')" class="bg-yellow-500 hover:bg-yellow-400 text-slate-900 font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center shadow-md"><i class="fa-solid fa-plus mr-2"></i> Aula</button>
-<button onclick="abrirAnalyticsLeitura()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center shadow-md"><i class="fa-solid fa-chart-bar mr-2"></i> Diário de Leitura</button><div class="h-6 border-l border-slate-300 dark:border-slate-600 hidden md:block"></div><div class="flex items-center w-full md:w-64 relative"><i class="fa-solid fa-filter text-slate-400 absolute left-3"></i><select id="filtro-materia-roteiro" onchange="renderRotViews()" class="pl-9 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-sm font-bold text-slate-900 dark:text-white rounded-xl p-2.5 w-full focus:border-yellow-500 outline-none transition"><option value="TODAS">Todas</option></select></div></div>
+<button onclick="abrirAnalyticsLeitura()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center shadow-md"><i class="fa-solid fa-chart-bar mr-2"></i> Diário de Leitura</button><button onclick="Pdfs.abrirBusca()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center shadow-md"><i class="fa-solid fa-file-pdf mr-2"></i> PDFs</button><div class="h-6 border-l border-slate-300 dark:border-slate-600 hidden md:block"></div><div class="flex items-center w-full md:w-64 relative"><i class="fa-solid fa-filter text-slate-400 absolute left-3"></i><select id="filtro-materia-roteiro" onchange="renderRotViews()" class="pl-9 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-sm font-bold text-slate-900 dark:text-white rounded-xl p-2.5 w-full focus:border-yellow-500 outline-none transition"><option value="TODAS">Todas</option></select></div></div>
           <div class="bg-slate-100 dark:bg-slate-900 p-1 rounded-lg flex border border-slate-200 dark:border-slate-700"><button onclick="toggleViewRoteiro('tabela')" id="btn-view-tabela" class="px-4 py-1.5 text-xs font-bold rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition">Tabela</button><button onclick="toggleViewRoteiro('arvore')" id="btn-view-arvore" class="px-4 py-1.5 text-xs font-bold rounded-md text-slate-500 hover:text-slate-800 dark:hover:text-white transition">Árvore</button></div>
         </div>
         
@@ -1195,6 +1211,13 @@
                       <option value="">Selecione a matéria...</option>
                   </select></label>
               <div id="btn-drive-crono-container" class="md:col-span-2 flex flex-wrap gap-2 empty:hidden [&>*]:!w-auto [&>*]:!flex-none [&>*]:!mt-0"></div>
+              <div class="md:col-span-2 flex flex-wrap items-center gap-2 text-xs">
+                  <span class="text-slate-500 font-bold">Ver por cima, sem sair daqui:</span>
+                  <button onclick="Modulos.janela('resumos', document.getElementById('crono-materia').value)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold"><i class="fa-solid fa-book-open text-yellow-500 mr-1"></i>Resumo</button>
+                  <button onclick="Modulos.janela('flashcards', document.getElementById('crono-materia').value)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold"><i class="fa-solid fa-clone text-yellow-500 mr-1"></i>Flashcards</button>
+                  <button onclick="Modulos.janela('mapas', document.getElementById('crono-materia').value)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold"><i class="fa-solid fa-diagram-project text-yellow-500 mr-1"></i>Mapa</button>
+                  <button onclick="Modulos.janela('treino', document.getElementById('crono-materia').value)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold"><i class="fa-solid fa-bullseye text-yellow-500 mr-1"></i>Questões</button>
+              </div>
           </div>
 
           <!-- resumo da última sessão desta aula (aparece sozinho quando há aula escolhida) -->
@@ -1379,6 +1402,12 @@
                         <span class="text-[10px] uppercase font-black text-yellow-700 dark:text-yellow-500">Acertei com Círculo (Dúvida)</span>
                     </label>
                 </div>
+                <div class="md:col-span-2 flex h-[42px]">
+                    <label class="flex items-center justify-center gap-2 cursor-pointer bg-red-50 dark:bg-red-900/20 p-2 rounded-lg border border-red-300 dark:border-red-700/50 w-full select-none" title="Errei achando que sabia: esse erro volta primeiro">
+                        <input type="checkbox" id="erro-certeza" class="w-4 h-4 accent-red-500">
+                        <span class="text-[10px] uppercase font-black text-red-700 dark:text-red-400">Eu tinha certeza</span>
+                    </label>
+                </div>
             </div>
             <button id="btn-salvar-erro" onclick="adicionarErro()" class="mt-6 w-full bg-red-600 hover:bg-red-500 text-white font-black py-4 rounded-xl transition shadow-[0_0_15px_rgba(220,38,38,0.3)]">
                 Registrar no Banco <kbd class="bg-red-800 text-[10px] px-2 py-0.5 rounded ml-2">ENTER</kbd>
@@ -1454,6 +1483,8 @@
   <script src="js/app/base.js"></script>
   <script src="js/app/efeitos.js"></script>
   <script src="js/app/mundo_vivo.js"></script>
+  <script src="js/app/jornal_mv.js"></script>
+  <script src="js/app/mapa_vivo.js"></script>
   <script src="js/app/gamificacao.js"></script>
   <script src="js/app/economia.js"></script>
   <script src="js/app/dashboard.js"></script>
@@ -1462,6 +1493,7 @@
   <script src="js/app/erros.js"></script>
   <script src="js/app/cronometro.js"></script>
   <script src="js/app/sessao_aberta.js"></script>
+  <script src="js/app/copia_navegador.js"></script>
   <script src="js/app/diagnostico.js"></script>
   <script src="js/app/navegacao.js"></script>
   <script src="js/app/inicio.js"></script>
@@ -1472,17 +1504,21 @@
   <script src="js/modulos/ponte_qc.js"></script>
   <script src="js/modulos/plano_inteligente.js"></script>
   <script src="js/modulos/estudar.js"></script>
+  <script src="js/modulos/trilha.js"></script>
+  <script src="js/modulos/aulas.js"></script>
   <script src="js/modulos/motivacao.js"></script>
   <script src="js/modulos/sobre_dados.js"></script>
   <script src="js/modulos/sobre.js"></script>
   <script src="js/modulos/prioridades.js"></script>
   <script src="js/modulos/prova.js"></script>
+  <script src="js/modulos/pdfs.js"></script>
   <script src="js/modulos/conteudo.js"></script>
   <script src="js/modulos/treino.js"></script>
   <script src="js/modulos/raiox.js"></script>
   <script src="js/modulos/calendario.js"></script>
   <script src="js/modulos/aquecimento.js"></script>
   <script src="js/modulos/boss_painel.js"></script>
+<script src="js/modulos/evolucao_tempo.js"></script>
 <script src="js/modulos/evolucao.js"></script>
   <script src="js/modulos/ajustes.js"></script>
   <script src="js/modulos/gemini.js"></script>
@@ -1490,6 +1526,8 @@
   <script src="js/modulos/mini_crono.js"></script>
   <script src="js/modulos/jogo.js"></script>
   <script src="js/app/layout.js"></script>
+  <script src="js/app/menu_direito.js"></script>
+  <script src="js/app/sem_emoji.js"></script>
 
   <!-- MÓDULO RECOVERY ENGINE: INTERFACE DO MODAL -->
   <div id="modal-recovery-report" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[90] flex items-center justify-center hidden">
@@ -1528,80 +1566,11 @@
   </div>
   <!-- MODAL: MUNDO VIVO (TERMINAL DA REFINARIA) -->
   <div id="modal-mundo-vivo" class="fixed inset-0 bg-slate-950/95 backdrop-blur-lg hidden flex items-center justify-center z-[100] transition-opacity p-4">
-      <div class="bg-slate-900 border border-amber-500/50 rounded-3xl w-full max-w-5xl shadow-[0_0_80px_rgba(245,158,11,0.15)] relative overflow-hidden flex flex-col max-h-[95vh] md:max-h-[85vh]">
+      <div class="bg-slate-900 border border-amber-500/50 rounded-3xl w-full max-w-6xl shadow-[0_0_80px_rgba(245,158,11,0.15)] relative overflow-hidden flex flex-col max-h-[95vh] md:max-h-[85vh]">
           
-          <!-- Cabeçalho do Modal -->
-          <div class="bg-black/50 border-b border-amber-500/30 p-6 flex justify-between items-center relative z-10">
-              <div class="flex items-center gap-4">
-                  <div class="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-500/50 flex items-center justify-center text-amber-400 text-2xl animate-pulse">
-                      <i class="fa-solid fa-earth-americas"></i>
-                  </div>
-                  <div>
-                      <h3 class="text-2xl font-black text-white uppercase tracking-widest drop-shadow-[0_0_10px_rgba(245,158,11,0.5)]">Terminal Mundo Vivo</h3>
-                      <p class="text-xs text-amber-400 font-mono" id="mv-status-global">Status: Sincronizando dados geopolíticos...</p>
-                  </div>
-              </div>
-              <button onclick="document.getElementById('modal-mundo-vivo').classList.add('hidden')" class="text-slate-500 hover:text-red-500 transition-colors text-2xl w-10 h-10 flex items-center justify-center bg-slate-800 rounded-full hover:bg-red-500/20"><i class="fa-solid fa-xmark"></i></button>
-          </div>
-
-          <!-- Corpo do Modal (Grid 2 Colunas) -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 flex-1 overflow-hidden">
-              
-              <!-- COLUNA ESQUERDA: Mapa de Territórios e Stats -->
-              <div class="p-6 border-r border-slate-800 flex flex-col overflow-y-auto custom-scrollbar">
-                  
-                  <h4 class="text-xs text-slate-500 font-black uppercase tracking-widest mb-4 flex items-center"><i class="fa-solid fa-map text-slate-400 mr-2"></i> Mapa Tático da Refinaria</h4>
-                  
-                  <!-- 🗺️ MOTOR GRÁFICO: MAPA PIXELADO DE TERRITÓRIO -->
-                  <div class="w-full h-40 shrink-0 bg-slate-950 border border-slate-800 rounded-xl mb-6 relative overflow-hidden shadow-inner cursor-crosshair">
-                      <!-- O Canvas onde o Javascript vai pintar os blocos de guerra -->
-                      <canvas id="mapa-faccoes" class="w-full h-full" style="image-rendering: pixelated;"></canvas>
-                      <!-- Scanlines (Efeito de Monitor Militar Cyberpunk) -->
-                      <div class="absolute inset-0 pointer-events-none opacity-30" style="background-image: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,1) 2px, rgba(0,0,0,1) 4px);"></div>
-                      
-                      <div class="absolute top-2 right-2 flex items-center gap-1.5 bg-black/50 px-2 py-0.5 rounded border border-red-500/30">
-                          <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
-                          <span class="text-[9px] text-red-500 font-black font-mono tracking-widest">AO VIVO</span>
-                      </div>
-                  </div>
-
-                  <h4 class="text-xs text-slate-500 font-black uppercase tracking-widest mb-4 flex items-center"><i class="fa-solid fa-chart-simple text-slate-400 mr-2"></i> Controle Numérico de Setores</h4>
-                  
-                  <!-- As barras de domínio continuarão existindo aqui -->
-                  <div id="mv-territorios-container" class="space-y-6 mb-8"></div>
-
-                  <!-- Estatísticas de Guerra -->
-                  <h4 class="text-xs text-slate-500 font-black uppercase tracking-widest mb-4 flex items-center"><i class="fa-solid fa-satellite-dish text-slate-400 mr-2"></i> Relatório do Alto Comando</h4>
-                  <div class="grid grid-cols-2 gap-4">
-                      <div class="bg-slate-950 border border-slate-800 p-4 rounded-2xl">
-                          <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Nível de Ameaça (Boss)</div>
-                          <div class="text-lg font-black text-red-500 font-mono" id="mv-stat-boss">Mk. I</div>
-                      </div>
-                      <div class="bg-slate-950 border border-slate-800 p-4 rounded-2xl">
-                          <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Força da Aliança</div>
-                          <div class="text-lg font-black text-blue-400 font-mono" id="mv-stat-alianca">0%</div>
-                      </div>
-                      <div class="bg-slate-950 border border-slate-800 p-4 rounded-2xl col-span-2 flex items-center gap-4">
-                          <div class="w-10 h-10 rounded-full bg-orange-500/20 text-orange-500 flex items-center justify-center text-xl shrink-0 border border-orange-500/30"><i class="fa-solid fa-fire"></i></div>
-                          <div>
-                              <div class="text-[10px] uppercase text-slate-500 font-bold">Ofensiva Sustentada</div>
-                              <div class="text-sm font-black text-white">Você domina o campo há <span id="mv-stat-streak" class="text-orange-400">0 dias</span>.</div>
-                          </div>
-                      </div>
-                  </div>
-              </div>
-
-              <!-- COLUNA DIREITA: Feed do Jornal Operante -->
-              <div class="p-6 flex flex-col bg-slate-950/50 min-h-0">
-                  <h4 class="text-xs text-amber-500 font-black uppercase tracking-widest mb-4 flex items-center"><i class="fa-solid fa-rss text-amber-400 mr-2 animate-pulse"></i> Feed de Transmissões em Tempo Real</h4>
-                  
-                  <!-- Container do Terminal (Scroll) -->
-                  <div class="flex-1 bg-black border border-slate-800 rounded-2xl p-4 overflow-y-auto custom-scrollbar font-mono text-sm space-y-4" id="mv-feed-noticias">
-                      <!-- As notícias entram aqui via JS -->
-                  </div>
-              </div>
-
-          </div>
+          <!-- v2.47: o Terminal virou "O Diário da Refinaria" (jornal de papel, montado por js/app/jornal_mv.js) -->
+          <button onclick="document.getElementById('modal-mundo-vivo').classList.add('hidden')" class="absolute top-3 right-3 z-20 text-[#1c1917] hover:text-red-700 w-9 h-9 flex items-center justify-center bg-[#f8f2e0] rounded-full border border-[#1c1917]/40"><i class="fa-solid fa-xmark"></i></button>
+          <div id="mv-jornal-raiz" class="flex-1 min-h-0 overflow-y-auto bg-[#e9dcb9]"></div>
       </div>
   </div>
   <!-- NAV BAR INFERIOR (Aparece APENAS no Celular na Vertical) -->
