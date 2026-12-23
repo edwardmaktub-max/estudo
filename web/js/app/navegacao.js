@@ -9,7 +9,6 @@ function mudarAbaBase(id) {
   let b = $('btn-'+id); if(b) { b.classList.add('bg-yellow-500','text-slate-950','shadow-md'); b.classList.remove('text-slate-600','dark:text-slate-400'); }
   const titulos = { 'aba-dashboard':'Visão Geral', 'aba-economia':'Banco Central (IA)', 'aba-cronograma':'Planejamento', 'aba-roteiro':'Banco Roteiro', 'aba-cronometro':'Treinamento (Foco)', 'aba-simulados':'Simulados', 'aba-erros':'Mapear Erros', 'aba-perfil': 'Meu Perfil RPG', 'aba-mercado': 'Mercado Inteligente' };
   $('titulo-pagina').innerText = titulos[id] || 'OS Petrobras';
-  if(id === 'aba-cronometro') renderGrafTempo();
   if(id === 'aba-economia') renderGraficosEconomia();
 
   // NOVA LÓGICA DO HEADER DINÂMICO
@@ -29,11 +28,12 @@ function mudarAbaBase(id) {
 // v2.8: tema claro = o tema escuro com as cores invertidas na tela (estilo.css, .tema-claro).
 // Antes tirava a classe "dark", mas a maior parte da tela só tem cores escuras e ficava meio a meio.
 function toggleTheme() {
-  const claro = document.documentElement.classList.toggle('tema-claro');
+  // v2.71: no layout novo o claro é de verdade (troca as variáveis de cor do estilo.css, sem inverter)
+  const claro = document.documentElement.classList.toggle(document.documentElement.classList.contains('novo') ? 'claro' : 'tema-claro');
   localStorage.setItem('tema', claro ? 'claro' : 'escuro');
   if ($('theme-icon')) $('theme-icon').className = claro ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
 }
-document.addEventListener('DOMContentLoaded', () => { if ($('theme-icon') && document.documentElement.classList.contains('tema-claro')) $('theme-icon').className = 'fa-solid fa-sun'; });
+document.addEventListener('DOMContentLoaded', () => { if ($('theme-icon') && localStorage.getItem('tema') === 'claro') $('theme-icon').className = 'fa-solid fa-sun'; });
 
 // Aplica o fade-in na aba inicial assim que o sistema carrega
 setTimeout(() => {
@@ -47,6 +47,8 @@ setTimeout(() => {
 function mudarAba(id) {
     mudarAbaBase(id);
     animarTrocaDeAba(id);
+    // v2.68: o plano guarda 1 min de cópia; ao voltar de outra aba (Boss, revisão...) ele recalcula com o que você acabou de fazer
+    if (window.PlanoInteligente && PlanoInteligente.limpar) PlanoInteligente.limpar();
     if (window.Modulos && typeof Modulos.aoMudarAba === 'function') Modulos.aoMudarAba(id);
     if (id === 'aba-cronograma' && typeof renderSugestaoCronograma === 'function') renderSugestaoCronograma();
 }
@@ -60,3 +62,20 @@ function animarTrocaDeAba(id) {
         abaAtiva.classList.add('fade-in-up'); // Inicia a animação
     }
 }
+
+// v2.67: botão só com ícone ganha nome (dica ao passar o mouse e leitor de tela), em todas as telas, inclusive as que
+// são desenhadas depois. Só preenche quando o botão não tem texto, title nem aria-label.
+(function nomearBotoesDeIcone() {
+    const NOMES = { "fa-xmark": "Fechar", "fa-check": "Marcar como feito", "fa-pen-to-square": "Editar", "fa-pen": "Editar",
+        "fa-trash": "Apagar", "fa-moon": "Trocar o tema", "fa-sun": "Trocar o tema", "fa-clock-rotate-left": "Histórico" };
+    const nomear = () => document.querySelectorAll("button:not([title]):not([aria-label])").forEach((b) => {
+        if (b.textContent.trim()) return;
+        const ic = b.querySelector("i");
+        const nome = ic && Object.keys(NOMES).find((c) => ic.classList.contains(c));
+        if (nome) { b.title = NOMES[nome]; b.setAttribute("aria-label", NOMES[nome]); }
+    });
+    let pendente = false;   // junta as mudanças de um mesmo desenho numa passada só
+    new MutationObserver(() => { if (!pendente) { pendente = true; requestAnimationFrame(() => { pendente = false; nomear(); }); } })
+        .observe(document.body, { childList: true, subtree: true });
+    nomear();
+})();
