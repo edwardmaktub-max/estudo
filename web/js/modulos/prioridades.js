@@ -57,7 +57,7 @@
       <div class="${card} !p-4" id="pr-atalhos-qc"></div>
       <div class="grid md:grid-cols-4 gap-4">
         <div class="${card} !p-5"><div class="text-xs font-bold text-slate-500 uppercase">Revisões para hoje</div><div class="text-4xl font-black ${rev.hoje.length ? "text-orange-400" : "text-emerald-400"}">${rev.hoje.length}</div></div>
-        <div class="${card} !p-5 md:col-span-2"><div class="text-xs font-bold text-slate-500 uppercase">Prioridade nº 1 agora</div>
+        <div class="${card} !p-5 md:col-span-2 min-w-0"><div class="text-xs font-bold text-slate-500 uppercase">Prioridade nº 1 agora</div>
           <div class="text-lg font-black text-white truncate">${rank[0] ? esc(rank[0].assunto) : "—"}</div><div class="text-xs text-slate-400">${rank[0] ? esc(rank[0].materia) + " · " + esc(rank[0].motivos.join("; ")) : ""}</div></div>
         <div class="${card} !p-5"><div class="text-xs font-bold text-slate-500 uppercase">No banco</div><div class="text-sm text-slate-300 mt-1"><b class="text-white">${tot.r}</b> resumos · <b class="text-white">${tot.f}</b> flashcards · <b class="text-white">${tot.q}</b> questões</div></div>
       </div>
@@ -130,10 +130,21 @@
           <label class="text-xs text-slate-400 font-bold">Flashcards<input id="ia-f" type="number" value="10" min="0" max="40" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm"></label>
         </div>
         <div class="flex flex-wrap gap-4 mt-3 text-sm text-slate-300">
-          ${[["resumo", "Resumo complementar", false], ["mapa", "Mapa mental", false], ["flashcards", "Flashcards", true], ["questoes", "Questões A–E (Cesgranrio)", false], ["itens", "Itens Certo/Errado (Cebraspe)", true]].map(([v, r, c]) => `<label class="flex items-center gap-2"><input type="checkbox" data-tipo="${v}" ${c ? "checked" : ""}> ${r}</label>`).join("")}
+          ${[["resumo", "Resumo complementar", false], ["mapa", "Mapa mental", false], ["flashcards", "Flashcards", true], ["questoes", "Questões A–E (Cesgranrio)", true], ["itens", "Itens Certo/Errado (Cebraspe)", false]].map(([v, r, c]) => `<label class="flex items-center gap-2"><input type="checkbox" data-tipo="${v}" ${c ? "checked" : ""}> ${r}</label>`).join("")}
           <select id="ia-nivel" class="bg-slate-950 border border-slate-700 rounded-xl px-2 py-1 text-white text-sm"><option>médio</option><option>difícil</option><option>fácil</option></select>
         </div>
-        <button id="ia-copiar" class="mt-4 px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black"><i class="fa-solid fa-copy"></i> Copiar pedido para a IA</button>
+        <div class="mt-4 p-3 rounded-xl bg-indigo-900/30 border border-indigo-500/30 text-xs text-slate-300 leading-relaxed">
+          <b class="text-indigo-200">Com o NotebookLM (usa só os PDFs do seu curso):</b>
+          1) Abra o notebook da matéria (com os PDFs dela já adicionados).
+          2) Clique em <b>Copiar pedido para o NotebookLM</b> e cole no chat do notebook.
+          3) Quando terminar, clique no ícone de copiar embaixo da resposta.
+          4) Volte aqui e clique em <b>Colar e importar</b>. O app tira as marcas [12] sozinho e monta resumo, flashcards e itens.</div>
+        <div class="flex flex-wrap gap-3 mt-3">
+          <button id="ia-copiar-nb" class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black"><i class="fa-solid fa-copy"></i> Copiar pedido para o NotebookLM</button>
+          <button id="ia-abrir-nb" class="px-5 py-3 rounded-xl bg-slate-800 text-white font-bold"><i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir NotebookLM</button>
+          <button id="ia-colar" class="px-5 py-3 rounded-xl bg-yellow-500 text-slate-950 font-black"><i class="fa-solid fa-paste"></i> Colar e importar</button>
+          <button id="ia-copiar" class="px-5 py-3 rounded-xl bg-slate-700 text-white font-bold" title="Pedido para Claude, ChatGPT, Gemini..."><i class="fa-solid fa-copy"></i> Copiar pedido para outra IA</button>
+        </div>
         <textarea id="ia-resposta" rows="8" placeholder="Cole aqui a resposta da IA (começa com === TÓPICO: ...)" class="mt-4 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm font-mono"></textarea>
         <div id="ia-previa" class="mt-3"></div>
         <div class="flex gap-3 mt-3"><button id="ia-conferir" class="px-5 py-3 rounded-xl bg-slate-700 text-white font-bold">Conferir</button>
@@ -189,11 +200,21 @@
     });
 
     q("#ia-top").onchange = (e) => { S.topicoIA = e.target.value; };
-    q("#ia-copiar").onclick = async () => {
+    const copiarPedido = async (nb) => {
       const tipos = [...alvo.querySelectorAll("[data-tipo]:checked")].map((c) => c.dataset.tipo);
       if (!tipos.length) return toast("Marque pelo menos um tipo de conteúdo.");
-      const pedido = await P.gerarPedidoIA(Number(q("#ia-top").value), tipos, Number(q("#ia-f").value) || 10, Number(q("#ia-q").value) || 10, q("#ia-nivel").value);
+      const pedido = await P.gerarPedidoIA(Number(q("#ia-top").value), tipos, Number(q("#ia-f").value) || 10, Number(q("#ia-q").value) || 10, q("#ia-nivel").value, nb);
       copiar(pedido);
+    };
+    q("#ia-copiar").onclick = () => copiarPedido(false);
+    q("#ia-copiar-nb").onclick = () => copiarPedido(true);
+    q("#ia-abrir-nb").onclick = () => P.abrirLink("https://notebook.google.com/", "navegador").catch((e) => toast("Não consegui abrir o link: " + e.message));
+    q("#ia-colar").onclick = async () => {
+      let texto = "";
+      try { texto = await navigator.clipboard.readText(); } catch (e) { /* sem permissão: cai no aviso abaixo */ }
+      if (!/=== *TÓPICO/i.test(texto)) return toast("Não achei a resposta copiada. Clique no ícone de copiar embaixo da resposta do NotebookLM, ou cole com Ctrl+V na caixa abaixo e use Importar.");
+      q("#ia-resposta").value = texto;
+      q("#ia-importar").click();
     };
     const mostrarPrevia = (p) => {
       q("#ia-previa").innerHTML = !p.topicos.length ? `<div class="p-3 rounded-xl bg-red-900/30 text-red-300 text-sm">Não achei nenhum "=== TÓPICO: Matéria | Assunto" no texto colado.</div>`
