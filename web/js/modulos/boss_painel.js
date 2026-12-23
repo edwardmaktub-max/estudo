@@ -12,7 +12,7 @@
 window.BossPainel = (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const esc = window.esc;
   const som = (id) => { try { if (typeof tocar === "function") tocar(id); } catch (_) {} };
   const toast = (t) => (typeof mostrarToast === "function" ? mostrarToast(t) : console.log(t));
   const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -27,7 +27,8 @@ window.BossPainel = (function () {
     if (mat && aulas && aulas.options.length <= 1 && typeof popularAulasCrono === "function") popularAulasCrono(mat);
     try { plano = await programa.planoInteligente("hoje"); } catch (e) { plano = { erro: e.message }; }
     // sessão parada: a aula escolhida é a do próximo bloco do plano nesta matéria
-    const b = !cronoOn && !cronoSeg && estado().blocos.find((x) => !x.ok && x.aula_id && x.materia === mat);
+    const pedida = window.bossAulaPedida; window.bossAulaPedida = 0;   // v2.88: aula escolhida no Roteiro/Cronograma manda
+    const b = !pedida && !cronoOn && !cronoSeg && estado().blocos.find((x) => !x.ok && x.aula_id && x.materia === mat);
     if (b && aulas && [...aulas.options].some((o) => o.value == b.aula_id)) { aulas.value = String(b.aula_id); if (typeof renderBriefingBossFight === "function") renderBriefingBossFight(); }
     forma = "";
     desenhar();
@@ -273,7 +274,7 @@ window.BossPainel = (function () {
     const mudarBase = window.mudarAba;
     if (mudarBase) window.mudarAba = function (id) { const r = mudarBase.apply(this, arguments); if (id === "aba-cronometro") carregar(); return r; };
     setInterval(() => {
-      if ($("aba-cronometro")?.classList.contains("hidden")) return;
+      if ($("aba-cronometro")?.classList.contains("hidden") && !$("aba-cronometro").closest("#mod-janela")) return;
       desenhar();
       metaSessao();
     }, 1000);
