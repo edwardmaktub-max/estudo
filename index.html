@@ -18,6 +18,7 @@
   .sub { color:var(--fraco); font-size:13px; }
   form { display:flex; flex-direction:column; gap:10px; background:var(--cartao); border:1px solid var(--linha); border-radius:14px; padding:14px; margin-top:14px; }
   input[type=password] { font:inherit; padding:12px; border-radius:10px; border:1px solid var(--linha); background:#0e1626; color:var(--texto); }
+  #visitante { width:100%; margin-top:14px; background:transparent; color:var(--azul); border:1px solid var(--azul); }
   button { font:inherit; font-weight:600; padding:12px; border-radius:10px; border:0; background:var(--azul); color:#06101f; }
   label { color:var(--fraco); font-size:14px; display:flex; gap:8px; align-items:center; }
   #estado { min-height:1.4em; font-size:14px; color:var(--fraco); }
@@ -43,6 +44,8 @@
     <button id="botao">Abrir</button>
     <div id="estado" role="status"></div>
   </form>
+  <button id="visitante">Ver como visitante (sem senha)</button>
+  <p class="sub">Todas as telas, zeradas. Nada do que você fizer é salvo.</p>
 </section>
 <div id="faixa" hidden>
   <div><span id="faixa-aba">Plataforma Petrobras</span><span id="faixa-texto"></span></div>
@@ -85,6 +88,29 @@ async function carregarDados(senha) {
   $("faixa-texto").textContent = `Backup de ${quando.slice(8, 10)}/${quando.slice(5, 7)} ${quando.slice(11, 16)} · mudanças aqui não vão para o PC`;
 }
 
+function mostrarPrograma() {
+  $("entrar").hidden = true;
+  $("faixa").hidden = false;
+  $("programa").hidden = false;
+  $("programa").src = "web/index.html";
+}
+
+async function abrirVisitante() {
+  window.VISITANTE = true;   // a ponte_celular.js (no iframe) lê isto e não toca no localStorage do dono
+  $("botao").disabled = $("visitante").disabled = true;
+  estado("Abrindo… (na 1ª vez baixa uns 15 MB e pode levar até 1 minuto)");
+  try {
+    (await pronto).abrir_visitante();
+    $("faixa-texto").textContent = "Visitante · começa zerado, nada é salvo";
+    $("atualizar").hidden = true;
+    mostrarPrograma();
+  } catch (e) {
+    estado("Erro: " + e.message, true);
+    console.error(e);
+    $("botao").disabled = $("visitante").disabled = false;
+  }
+}
+
 let senhaAtual = "";
 async function abrir(senha) {
   $("botao").disabled = true;
@@ -93,10 +119,7 @@ async function abrir(senha) {
     await carregarDados(senha);
     senhaAtual = senha;
     if ($("lembrar").checked) localStorage.setItem("senha", senha);
-    $("entrar").hidden = true;
-    $("faixa").hidden = false;
-    $("programa").hidden = false;
-    $("programa").src = "web/index.html";
+    mostrarPrograma();
   } catch (e) {
     if (e.message === "senha") localStorage.removeItem("senha");
     estado(e.message === "senha" ? "Senha incorreta." : e.message === "rede" ? "Não consegui baixar. Confira a internet." : "Erro: " + e.message, true);
@@ -126,9 +149,14 @@ $("atualizar").onclick = async () => {
   try { await carregarDados(senhaAtual); $("programa").contentWindow.location.reload(); }
   catch (e) { $("faixa-texto").textContent = "Sem internet: continuo com os dados que já estavam aqui."; }
 };
-$("sair").onclick = () => { localStorage.removeItem("senha"); location.reload(); };
+$("visitante").onclick = abrirVisitante;
+$("sair").onclick = () => {
+  if (!window.VISITANTE) localStorage.removeItem("senha");
+  location.href = location.pathname;   // sem o ?visitante
+};
 pronto.catch(e => { console.error(e); estado("Não consegui carregar o programa. Confira a internet e recarregue.", true); });
-if (localStorage.getItem("senha")) abrir(localStorage.getItem("senha"));
+if (new URLSearchParams(location.search).has("visitante")) abrirVisitante();   // link direto para mostrar a alguém
+else if (localStorage.getItem("senha")) abrir(localStorage.getItem("senha"));
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
